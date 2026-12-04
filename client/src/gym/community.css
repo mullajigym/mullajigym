@@ -1,0 +1,224 @@
+.gc-view-tabs {
+  margin-top: -4px;
+}
+.gc-filters {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 0 24px 24px;
+}
+.gc-filters .gx-search {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.gc-filters .gx-search input {
+  width: 100%;
+}
+.gc-member-filter {
+  flex: 0 1 260px;
+  min-width: 0;
+  margin: 0;
+}
+.gc-member-list {
+  display: grid;
+  gap: 24px;
+  min-width: 0;
+}
+.gc-member-card {
+  min-width: 0;
+  margin-bottom: 0;
+}
+.gc-member-card:last-child {
+  margin-bottom: 23px;
+}
+.gc-person {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+.gc-person > div {
+  min-width: 0;
+}
+.gc-person h2 {
+  overflow-wrap: anywhere;
+}
+.gc-pr-section {
+  padding: 0 24px 24px;
+}
+.gc-pr-section h3 {
+  font:
+    600 14px Inter,
+    sans-serif;
+  color: #69765d;
+  margin-bottom: 14px;
+}
+.gc-pr-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 12px;
+}
+.gc-pr-card {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid #e1eacd;
+  border-radius: 9px;
+  background: #f4f8ec;
+}
+.gc-pr-exercise {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.gc-pr-exercise svg {
+  color: #719529;
+  flex-shrink: 0;
+}
+.gc-pr-card > strong {
+  font:
+    600 30px "Barlow Condensed",
+    Impact,
+    sans-serif;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.gc-pr-card > strong small {
+  font:
+    400 14px Inter,
+    sans-serif;
+  color: #69775c;
+}
+.gc-pr-date {
+  font-size: 12px;
+  color: #7b886e;
+}
+.gc-empty-inline {
+  font-size: 14px;
+  color: #7b886e;
+  margin: 0;
+  padding: 10px 0;
+}
+.gc-workout-details {
+  border-top: 1px solid #e8edde;
+}
+.gc-workout-details summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 18px 24px;
+  background: #fafcf6;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  list-style-position: inside;
+}
+.gc-workout-details summary::after {
+  content: "+";
+  font-size: 21px;
+  font-weight: 400;
+  color: #6e8f35;
+}
+.gc-workout-details[open] summary::after {
+  content: "−";
+}
+.gc-workout-details summary > span:first-child {
+  flex: 1;
+}
+.gc-workout-details summary > span:nth-child(2) {
+  color: #748165;
+  font-size: 12px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+.gc-workout {
+  display: grid;
+  grid-template-columns: minmax(180px, 1.6fr) repeat(3, minmax(70px, 1fr));
+  align-items: start;
+  gap: 16px;
+  padding: 20px 24px;
+  border-top: 1px solid #edf1e7;
+}
+.gc-workout > div {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.gc-workout span {
+  color: #7b876f;
+  font-size: 12px;
+}
+.gc-workout strong {
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.gc-workout small {
+  font-size: 12px;
+  color: #7b876f;
+}
+@media (max-width: 700px) {
+  .gc-filters {
+    padding: 0 16px 20px;
+    gap: 14px;
+    align-items: stretch;
+  }
+  .gc-filters .gx-search,
+  .gc-member-filter {
+    flex-basis: 100%;
+  }
+  .gc-pr-section {
+    padding: 0 16px 20px;
+  }
+  .gc-person {
+    gap: 11px;
+  }
+  .gc-person h2 {
+    font-size: 25px;
+  }
+  .gc-pr-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .gc-pr-card > strong {
+    font-size: 29px;
+  }
+  .gc-workout-details summary {
+    padding: 17px 16px;
+    gap: 10px;
+    font-size: 13px;
+    line-height: 1.6;
+  }
+  .gc-workout-details summary > span:nth-child(2) {
+    font-size: 11px;
+  }
+  .gc-workout {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding: 18px 16px;
+    gap: 17px 10px;
+  }
+  .gc-workout-exercise {
+    grid-column: 1 / -1;
+  }
+  .gc-workout-exercise > span {
+    display: none;
+  }
+  .gc-workout strong {
+    font-size: 14px;
+  }
+  .gc-workout span {
+    font-size: 11px;
+    line-height: 1.5;
+  }
+  .gc-workout-exercise strong {
+    font-size: 16px;
+  }
+}

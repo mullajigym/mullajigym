@@ -1,90 +1,50 @@
-# Mulla ji gym — local test build
+# Evolix GymFlow · Mulla ji gym
 
-This extends the supplied React/Express/tRPC/Drizzle/MySQL project. The original ZIP and audit extraction remain beside this working directory.
+The existing React/TypeScript, Express/tRPC and Drizzle app, with all agreed gym modules retained. This repository contains application source, schema migrations, tests and hosting configuration. It contains no database records, account credentials or environment secrets.
 
-Latest pre-launch QA: [15-member scenario results, fixes and launch checklist](PRE-LAUNCH-QA.md). The QA environment and fixes were verified separately from the real running app.
+## Hosting
 
-## Open the app
+**Backend: Render · Database: Neon PostgreSQL · Frontend: Cloudflare Pages**
 
-- On this computer: http://127.0.0.1:3000/
-- On a laptop connected to this computer's mobile hotspot: http://192.168.137.1:3000/
-- On the upstream Wi-Fi network: http://10.131.165.202:3000/
+Follow [DEPLOYMENT.md](DEPLOYMENT.md) in order. No deployment, database migration, seeding or reset is performed by a build or startup. The hosting build uses PostgreSQL; the existing local MySQL build and migrations are retained separately. A MySQL URL cannot be used with the PostgreSQL hosting build.
 
-Keep this computer, its hotspot, and the app running for teammate access. Network addresses can change. The hotspot firewall exception has been enabled for TCP 3000 from the hotspot subnet. The helper `scripts/allow-team-preview.ps1` can configure scoped Wi-Fi/hotspot rules from an Administrator PowerShell window.
+- Render: `pnpm build:render` then `pnpm start:render`. Template: [render.yaml](render.yaml).
+- Cloudflare Pages: `pnpm build:pages`; output: `dist/public`.
+- Neon: explicit schema migration and optional empty-database owner setup, described in the deployment guide. Set secrets in your provider/terminal, never in Git.
+- Cloudflare's Pages Worker proxies only `/api/*` to the configured Render origin. The browser uses same-origin API requests and host-only HttpOnly sessions.
 
-Sign in as `admin@gymflow.local` with your existing administrator password. The password was preserved during the fresh-start reset. Demo account choices have been removed.
+The separate public ChatGPT Sites demo is fictional and browser-only. It is not this app's production host, and publishing source here does not connect the demo to any database.
 
-## Try the workflow
+## Included workflows
 
-The gym name is **Mulla ji gym**. Existing records and current fee settings are retained. Startup never resets the database or creates demo records.
+- Administrator, front desk and member sign-in, hashed passwords, expiring/revocable sessions and server permissions.
+- Member directory, owner-controlled editable fees, manual payments, allocations, receipts and outstanding balances. Joining includes the joining calendar month; monthly fees start the following month using the saved due-date anchor. Changing prices preserves issued charges and receipts. No scheduled pricing or founding-member override is implemented.
+- Check-in/check-out, one open visit, repeated same-day visits, IST durations, checkout corrections with reasons and staff fallback.
+- One configurable/rotatable HTTPS NFC attendance link. Opening requires active-member sign-in and explicit action confirmation; server state controls the valid action. See [NFC-ATTENDANCE.md](NFC-ATTENDANCE.md).
+- Weekly body weights, private workout notes, exercise logging, all-time PRs and the shared attendance/workout/PR leaderboard.
+- Member-only [My Progress](MY-PROGRESS.md), calculated from existing workouts using comparable representative kg × reps sets and IST calendar periods.
+- Income & Expenses reads paid receipts once, by IST payment date, plus persistent INR expense records. Unpaid dues are excluded.
+- Separate Edit, Archive/Restore and confirmed Delete Test Member actions, plus individual test entry operations. Archive preserves history; deletion is limited to designated test records or the isolated test environment.
+- Responsive member screens and navigation, forms/dialogs/tables. Footer: **Powered by Evolix Studio**.
 
-1. Open **Fees & payments** to review or edit the configured joining and monthly fees.
-2. Open **Members** to add a member, login, password, and monthly due-date setting. Use the separate test database for fictional trials, or explicitly mark a fictional record as a test member when creating it.
-3. Record payments and check-in/out visits. Members can log their own weekly weight and exercise workouts.
-4. Review attendance, personal records, and the shared leaderboard.
+## Local development and checks
 
-A blank fee means unset; a configured zero means free. Existing bills and receipts keep their original billed amounts when fee settings change.
+Use Node 22 and pnpm 10.18.0:
 
-## Restart
-
-From this directory in PowerShell:
-
-```powershell
-.\scripts\start-local.ps1
-```
-
-This restarts the portable MySQL instance if needed and starts the app. The web server reads `HOST` from `.env` (currently `0.0.0.0:3000` for local-network sharing); MySQL stays restricted to `127.0.0.1:3308`. No Windows service or public deployment is configured.
-
-Local configuration is in ignored `.env`; MySQL data is in ignored `.local/mysql-data/`.
-
-## Available modules
-
-- Database-backed administrator/member/front-desk accounts, hashed passwords, revocable HTTP-only sessions, and server permissions.
-- Administrator member directory with fee balances, attendance, body-weight readings, exercise logs, PRs, and weekly summaries.
-- Private fees, body-weight readings, and workout notes. Administrator can see all records. Signed-in accounts can see everyone's exercise workout logs and PRs through the leaderboard.
-- Attendance check-in/out, recorded IST timestamps and durations, one open visit per member, same-day returns, and administrator checkout corrections with audit reasons.
-- Joining and monthly fee setup, dues, manual payments, advance credit, and preserved receipts. The joining fee includes the joining calendar month. Signup does not create a separate monthly charge for that month. Monthly charges begin the following month on the selected due-date anchor; an explicitly later date is honored. Original anchors are retained, so January 31 becomes February 28/29 and then March 31. The form and member views show amount due now separately from the next monthly due date.
-- Optional weekly weight entries (Monday–Sunday IST), editing without duplicates, dated monthly charts with gaps, and monthly change after two readings.
-- Exercise logs with date, sets, reps, and weight lifted. PRs use the heaviest weight, then the most reps at that weight.
-- Private **My progress → Workout progress** compares representative kg × reps sets by calendar week or month using existing workout logs. The original weigh-in chart remains in **Body weight**. See [MY-PROGRESS.md](MY-PROGRESS.md) for calculation rules, focused checks and limitations.
-- Shared attendance rankings and monthly workout/PR views with member filtering.
-- Phone layouts and password changes.
-- Separate administrator Edit, Archive, and Delete Test Member actions. Archive retains history and disables access. Test deletion requires a confirmation of the member name and affected records, and removes only that member's related test data in one transaction. It does not require archiving first.
-- Individual test entries can be edited or deleted with confirmation. Live records are protected by default; test designation is an explicit administrator action. The isolated test environment is restricted to the loopback `gymflow_test` database.
-- Income & Expenses reads existing paid fee receipts once per receipt, grouped by payment date in IST. Unpaid dues are excluded. Expenses persist INR amounts, actual payment dates (including past dates), categories, descriptions, and payment methods. Empty months show zeros and an empty ledger. Repeated expense submissions use an idempotency key.
-- Footer credit: **Powered by Evolix Studio**.
-- Member phone screens have touch-friendly navigation, forms and dialogs, contained table scrolling and zoom support. See `MOBILE-NFC-VERIFICATION.md` for the viewport checks.
-- One optional **front-desk NFC attendance tag** opens a popup with **Check In** and **Check Out**. The current server visit state enables the valid action, and the active signed-in member explicitly confirms it. Configure or rotate the single HTTPS link in **Settings → NFC attendance tag**. See `NFC-ATTENDANCE.md` for writing instructions. Front-desk attendance remains available.
-
-Membership charges, payments, and receipts remain under **Fees & payments**. There is no recurring expense scheduler, export workflow, or QR check-in.
-
-## Development checks
-
-```powershell
+```sh
+pnpm install --frozen-lockfile
 pnpm check
 pnpm test
 pnpm build
 pnpm dev
 ```
 
-Database setup requires MySQL and `DATABASE_URL` in `.env`:
+Copy `.env.example` privately to `.env` only for a new local setup; keep an existing environment intact. Local MySQL uses `DATABASE_URL`. Apply its migrations with `pnpm db:migrate` only to an intended database. Startup never seeds sample records. Optional sample seeding requires explicit local-preview opt-in and a unique `PREVIEW_PASSWORD`.
 
-```powershell
-pnpm install --frozen-lockfile --ignore-scripts
-pnpm db:migrate
-```
+The existing portable local setup can be started with `scripts/start-local.ps1`. Its ignored database files and credentials are machine-local, not repository content. Integration tests assert loopback `gymflow_test`; never point tests at live or remote data. On a busy Windows laptop, use `pnpm test -- --testTimeout 30000 --hookTimeout 60000` if the default five-second test timeout is too short.
 
-Automatic seeding is disabled. Do not run the optional developer sample seed for this clean test. It is never invoked by startup and refuses to populate a database that already contains an account.
+## Verification and remaining launch checks
 
-Integration tests use the separate `gymflow_test` database. Browser QA fixtures and screenshots under `.local/` are isolated from the application data.
+See [HOSTING-VERIFICATION.md](HOSTING-VERIFICATION.md) for this handoff, [PRE-LAUNCH-QA.md](PRE-LAUNCH-QA.md) for historical QA, and [MOBILE-NFC-VERIFICATION.md](MOBILE-NFC-VERIFICATION.md) for earlier phone-layout coverage. Historical QA reports describe the build at that time; the NFC setup is now one tag.
 
-## Fresh-start backup
-
-An ignored local snapshot was saved under `.local/backups/` before the reset. It contains the previous test records for recovery. The reset command is:
-
-```powershell
-node --import tsx scripts/reset-preview.ts --clear-all-preview-data
-```
-
-Run it only for an explicitly requested reset with the web server stopped. It is restricted to the local `gymflow` database, backs up before deletion, preserves administrator credentials and the gym identity/opening days, clears preview records, unsets fees, and resets empty record counters.
-# MULLAJI-GYM
+Actual Render/Neon/Cloudflare connection, public HTTPS cookies, real iPhone/Android usage and physical tag taps must be checked on the chosen production host before launch. Keep backups and review any real-data transfer separately; none is automatic.

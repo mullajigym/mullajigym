@@ -1,0 +1,270 @@
+.gp-report,
+.gp-exercises,
+.gp-exercise-card {
+  min-width: 0;
+}
+.gp-area-tabs {
+  margin-top: -4px;
+}
+.gp-weight-month {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 20px;
+}
+.gp-report-intro,
+.gp-method {
+  padding: 24px;
+}
+.gp-report-intro h2,
+.gp-report-period h2 {
+  font-size: 30px;
+}
+.gp-report-intro p,
+.gp-method p {
+  line-height: 1.7;
+  color: #65715d;
+  font-size: 14px;
+}
+.gp-private {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #526e30;
+  font-size: 14px;
+  margin-bottom: 14px;
+}
+.gp-period-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 18px 24px;
+  margin: 22px 0 16px;
+}
+.gp-view-switch {
+  display: inline-flex;
+  padding: 4px;
+  gap: 4px;
+  border: 1px solid #dce4d2;
+  border-radius: 10px;
+  background: #f5f7ef;
+}
+.gp-view-switch button {
+  min-height: 44px;
+  min-width: 90px;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #57634b;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+}
+.gp-view-switch button.is-active {
+  background: #263021;
+  color: #fff;
+}
+.gp-period-field {
+  width: 230px;
+  max-width: 100%;
+  margin: 0;
+  font-size: 14px;
+}
+.gp-period-explanation {
+  margin-bottom: 0;
+}
+.gp-report-period {
+  margin: 4px 0 20px;
+}
+.gp-report-period h2 {
+  margin-bottom: 12px;
+}
+.gp-report-period p {
+  font-size: 14px;
+  color: #65715d;
+  line-height: 1.7;
+  margin: 4px 0;
+}
+.gp-exercise-card {
+  margin-bottom: 24px;
+  overflow-wrap: anywhere;
+}
+.gp-exercise-heading {
+  padding: 22px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  border-bottom: 1px solid #e7ebdf;
+}
+.gp-exercise-heading h3 {
+  font-size: 27px;
+}
+.gp-unit {
+  font-size: 13px;
+  color: #65715d;
+}
+.gp-set-comparison {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.gp-set-period {
+  min-width: 0;
+  padding: 24px;
+}
+.gp-set-period + .gp-set-period {
+  border-left: 1px solid #e7ebdf;
+}
+.gp-set-period h4 {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.6;
+  margin: 0 0 10px;
+}
+.gp-range,
+.gp-set-date {
+  font-size: 13px;
+  color: #65715d;
+  line-height: 1.6;
+  margin: 8px 0 12px;
+}
+.gp-actual-set {
+  display: block;
+  font-size: 25px;
+  line-height: 1.4;
+  margin: 14px 0 6px;
+}
+.gp-actual-set > span {
+  font-size: 18px;
+  font-weight: 500;
+}
+.gp-set-details {
+  display: grid;
+  gap: 10px;
+  margin-top: 18px;
+}
+.gp-set-details > div,
+.gp-deltas > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.gp-set-details dt,
+.gp-deltas dt {
+  font-size: 13px;
+  color: #65715d;
+}
+.gp-set-details dd,
+.gp-deltas dd {
+  font-size: 14px;
+  font-weight: 700;
+  margin: 0;
+}
+.gp-no-set,
+.gp-set-note {
+  font-size: 14px;
+  line-height: 1.7;
+  color: #747966;
+}
+.gp-change-summary {
+  padding: 22px 24px;
+  border-top: 1px solid #e0e7d4;
+  background: #f2f7e8;
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 24px;
+  border-radius: 0 0 10px 10px;
+}
+.gp-percent > span,
+.gp-percent > small {
+  display: block;
+  font-size: 13px;
+  color: #526248;
+  line-height: 1.6;
+}
+.gp-percent > strong {
+  display: block;
+  font-family: "Barlow Condensed", Impact, sans-serif;
+  font-size: 42px;
+  color: #2b3b21;
+  line-height: 1.2;
+  margin: 8px 0;
+}
+.gp-deltas {
+  display: grid;
+  gap: 14px;
+  align-content: center;
+  margin: 0;
+}
+.gp-insufficient {
+  border-top: 1px solid #e7ebdf;
+  padding: 20px 24px;
+  background: #f6f7f2;
+  border-radius: 0 0 10px 10px;
+}
+.gp-insufficient > strong {
+  font-size: 15px;
+}
+.gp-insufficient > p {
+  color: #65715d;
+  font-size: 14px;
+  line-height: 1.7;
+  margin: 8px 0 0;
+}
+.gp-method h3 {
+  font-size: 25px;
+}
+.gp-method p:last-child {
+  margin-bottom: 0;
+}
+.gp-formula {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 700px) {
+  .gp-report-intro,
+  .gp-method {
+    padding: 22px 18px;
+  }
+  .gp-set-comparison,
+  .gp-change-summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .gp-exercise-heading,
+  .gp-set-period,
+  .gp-change-summary,
+  .gp-insufficient {
+    padding: 20px 18px;
+  }
+  .gp-set-period + .gp-set-period {
+    border-left: 0;
+    border-top: 1px solid #e7ebdf;
+  }
+  .gp-period-controls {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 18px;
+  }
+  .gp-period-field {
+    width: 100%;
+  }
+  .gp-view-switch {
+    align-self: flex-start;
+    max-width: 100%;
+  }
+  .gp-view-switch button {
+    min-height: 48px;
+  }
+  .gp-range,
+  .gp-set-date,
+  .gp-set-details dt,
+  .gp-deltas dt,
+  .gp-percent > span,
+  .gp-percent > small {
+    font-size: 14px;
+  }
+  .gp-weight-month {
+    justify-content: flex-start;
+  }
+}

@@ -1,0 +1,13 @@
+node_modules
+dist
+.git
+.env
+.env.*
+.manus-logs
+*.manus-starter-*
+
+.local
+.manus-logs
+*.zip
+*.dump
+*.tar.gz

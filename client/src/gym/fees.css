@@ -1,0 +1,180 @@
+.gf-fee-setup form {
+  padding: 0 24px 22px;
+}
+.gf-fee-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+.gf-fee-fields .gx-field {
+  margin-bottom: 8px;
+}
+.gf-fee-fields small {
+  font-size: 12px;
+  color: #728066;
+  font-weight: 400;
+  line-height: 1.6;
+}
+.gf-fee-current {
+  font-size: 13px;
+  color: #718064;
+  margin: 13px 0 20px;
+}
+.gf-fee-current b {
+  color: #40532d;
+}
+.gf-fee-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 22px;
+  padding-top: 18px;
+  border-top: 1px solid #e7ecdf;
+}
+.gf-fee-actions > p {
+  font-size: 12px;
+  line-height: 1.8;
+  color: #708061;
+  margin: 0;
+  max-width: 570px;
+}
+.gf-fee-actions > div {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  flex-shrink: 0;
+}
+.gf-dues-toolbar {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.gf-dues-toolbar select {
+  width: 170px;
+  font-size: 14px !important;
+}
+.gf-dues-cell {
+  font-weight: 700;
+}
+.gf-dues-caption {
+  font-size: 12px;
+  color: #768568;
+  padding: 0 24px 18px;
+  margin: 0;
+}
+.gf-dues-table tr td:last-child {
+  min-width: 125px;
+}
+.gf-dues-table td small {
+  display: block;
+  margin-top: 5px;
+  font-size: 12px;
+  font-weight: 400;
+  color: #758568;
+}
+.gf-dues-table td:first-child {
+  max-width: 250px;
+  white-space: normal;
+}
+.gf-signup-summary {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+  padding: 20px;
+  margin: 2px 0 20px;
+  border: 1px solid #d7e5bf;
+  border-radius: 10px;
+  background: #f2f7e9;
+}
+.gf-signup-summary > div,
+.gf-next-monthly > div {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.gf-signup-summary span,
+.gf-next-monthly span {
+  font-size: 13px;
+  color: #647754;
+}
+.gf-signup-summary strong,
+.gf-next-monthly strong {
+  font-family: "Barlow Condensed", Impact, sans-serif;
+  font-size: 29px;
+  font-weight: 600;
+  line-height: 1.15;
+}
+.gf-signup-summary small {
+  font-size: 12px;
+  line-height: 1.6;
+  color: #5b7248;
+}
+.gf-next-monthly {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 25px;
+  padding: 22px 24px;
+}
+.gf-next-monthly p {
+  max-width: 610px;
+  font-size: 13px;
+  color: #708061;
+  margin: 0;
+}
+@media (max-width: 1150px) {
+  .gf-fee-actions {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .gf-fee-actions > div {
+    justify-content: flex-start;
+  }
+  .gf-dues-toolbar {
+    width: 100%;
+  }
+}
+@media (max-width: 700px) {
+  .gf-signup-summary {
+    grid-template-columns: 1fr;
+    padding: 18px;
+  }
+  .gf-next-monthly {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 20px 16px;
+    gap: 14px;
+  }
+  .gf-fee-setup form {
+    padding: 0 16px 18px;
+  }
+  .gf-fee-fields {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .gf-fee-actions > div {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+  .gf-fee-actions .gx-btn {
+    width: 100%;
+  }
+  .gf-fee-current {
+    font-size: 12px;
+    line-height: 1.8;
+  }
+  .gf-dues-toolbar .gx-search,
+  .gf-dues-toolbar select {
+    width: 100%;
+  }
+  .gf-dues-caption {
+    padding: 0 16px 16px;
+    font-size: 12px;
+  }
+  .gf-fee-actions > p {
+    font-size: 12px;
+  }
+}

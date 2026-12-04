@@ -1,0 +1,26 @@
+name: Source checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.18.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - run: pnpm exec vitest run server/gym/billing.test.ts server/gym/progress.test.ts server/gym/nfc-link.test.ts server/platform.test.ts server/auth.logout.test.ts
+      - run: node --test hosting/proxy.test.mjs
+      - run: pnpm build
+      - run: pnpm build:render
+      - run: pnpm build:pages

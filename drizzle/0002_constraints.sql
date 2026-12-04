@@ -1,0 +1,3 @@
+ALTER TABLE `gym_accounts` ADD CONSTRAINT `account_member_role` CHECK ((`gym_accounts`.`role` = 'member' AND `gym_accounts`.`member_id` IS NOT NULL) OR (`gym_accounts`.`role` <> 'member' AND `gym_accounts`.`member_id` IS NULL));--> statement-breakpoint
+ALTER TABLE `gym_visits` ADD CONSTRAINT `visit_time_order` CHECK (`gym_visits`.`check_out` IS NULL OR `gym_visits`.`check_out` >= `gym_visits`.`check_in`);--> statement-breakpoint
+ALTER TABLE `gym_visits` ADD CONSTRAINT `visit_open_consistency` CHECK ((`gym_visits`.`check_out` IS NULL AND `gym_visits`.`open_member_id` IS NOT NULL AND `gym_visits`.`open_member_id` = `gym_visits`.`member_id`) OR (`gym_visits`.`check_out` IS NOT NULL AND `gym_visits`.`open_member_id` IS NULL));

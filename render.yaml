@@ -1,0 +1,31 @@
+# Prepare only. No migration, seed, data import or automatic deployment.
+services:
+  - type: web
+    name: evolix-gymflow-api
+    runtime: node
+    plan: free
+    buildCommand: corepack pnpm install --frozen-lockfile --prod=false && corepack pnpm build:render
+    startCommand: node dist/postgres/index.js
+    healthCheckPath: /api/health
+    autoDeployTrigger: "off"
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: TZ
+        value: UTC
+      - key: API_ONLY
+        value: "1"
+      - key: TRUST_PROXY
+        value: "1"
+      - key: GYMFLOW_LOCAL_PREVIEW
+        value: "0"
+      - key: GYMFLOW_ISOLATED_TEST_ENV
+        value: "0"
+      - key: DATABASE_URL
+        sync: false
+      - key: APP_ORIGIN
+        sync: false
