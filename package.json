@@ -19,7 +19,9 @@
     "start:render": "node dist/postgres/index.js",
     "build:pages": "vite build && node scripts/prepare-pages.mjs",
     "db:migrate:postgres": "node --import tsx scripts/migrate-postgres.ts",
-    "db:bootstrap:postgres": "node --import tsx scripts/bootstrap-postgres.ts"
+    "db:bootstrap:postgres": "node --import tsx scripts/bootstrap-postgres.ts",
+    "db:check:postgres": "node dist/postgres/check-database.js",
+    "verify:fresh:postgres": "node scripts/verify-fresh-postgres.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1164.0",

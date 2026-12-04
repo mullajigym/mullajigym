@@ -50,6 +50,11 @@ export function GymGate({ children }: { children: ReactNode }) {
       <div className="gx-loading">
         <strong>Couldn’t connect to the gym.</strong>
         <p>{session.error.message}</p>
+        {session.error.data?.errorId && (
+          <p className="gx-error-reference">
+            Reference: {session.error.data.errorId}
+          </p>
+        )}
         <button className="gx-btn" onClick={() => session.refetch()}>
           Try again
         </button>
@@ -163,6 +168,11 @@ function Login({ onLogin }: { onLogin: () => Promise<void> }) {
             {signIn.error && (
               <p className="gx-error" role="alert">
                 {signIn.error.message}
+                {signIn.error.data?.errorId && (
+                  <small className="gx-error-reference">
+                    Reference: {signIn.error.data.errorId}
+                  </small>
+                )}
               </p>
             )}
             <button className="gx-btn gx-full" disabled={signIn.isPending}>

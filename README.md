@@ -6,7 +6,7 @@ The existing React/TypeScript, Express/tRPC and Drizzle app, with all agreed gym
 
 **Backend: Render · Database: Neon PostgreSQL · Frontend: Cloudflare Pages**
 
-Follow [DEPLOYMENT.md](DEPLOYMENT.md) in order. No deployment, database migration, seeding or reset is performed by a build or startup. The hosting build uses PostgreSQL; the existing local MySQL build and migrations are retained separately. A MySQL URL cannot be used with the PostgreSQL hosting build.
+Follow [DEPLOYMENT.md](DEPLOYMENT.md) in order. The tested table/schema definitions and fresh setup checks are documented in [DATABASE-SCHEMA.md](DATABASE-SCHEMA.md). No deployment, database migration, seeding or reset is performed by a build or startup. The hosting build uses PostgreSQL; the existing local MySQL build and migrations are retained separately. A MySQL URL cannot be used with the PostgreSQL hosting build.
 
 - Render: `pnpm build:render` then `pnpm start:render`. Template: [render.yaml](render.yaml).
 - Cloudflare Pages: `pnpm build:pages`; output: `dist/public`.
@@ -45,6 +45,6 @@ The existing portable local setup can be started with `scripts/start-local.ps1`.
 
 ## Verification and remaining launch checks
 
-See [HOSTING-VERIFICATION.md](HOSTING-VERIFICATION.md) for this handoff, [PRE-LAUNCH-QA.md](PRE-LAUNCH-QA.md) for historical QA, and [MOBILE-NFC-VERIFICATION.md](MOBILE-NFC-VERIFICATION.md) for earlier phone-layout coverage. Historical QA reports describe the build at that time; the NFC setup is now one tag.
+See [COMPATIBILITY-CHECK.md](COMPATIBILITY-CHECK.md) for the latest fixes and fresh database/backend/frontend verification, [HOSTING-VERIFICATION.md](HOSTING-VERIFICATION.md) for the earlier handoff, [PRE-LAUNCH-QA.md](PRE-LAUNCH-QA.md) for historical QA, and [MOBILE-NFC-VERIFICATION.md](MOBILE-NFC-VERIFICATION.md) for earlier phone-layout coverage. Historical QA reports describe the build at that time; the NFC setup is now one tag.
 
 Actual Render/Neon/Cloudflare connection, public HTTPS cookies, real iPhone/Android usage and physical tag taps must be checked on the chosen production host before launch. Keep backups and review any real-data transfer separately; none is automatic.

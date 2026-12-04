@@ -44,7 +44,18 @@ Create a Node Web Service from this repository, or review/import [render.yaml](r
 | `GYMFLOW_LOCAL_PREVIEW` | `0` |
 | `GYMFLOW_ISOLATED_TEST_ENV` | `0` |
 
-Render supplies `PORT`. Health checks perform a database read and return 503 if unavailable; initialize the schema before expecting a healthy service. No Manus API/OAuth keys are required for the gym's own sign-in. See [Render web service setup](https://render.com/docs/web-services) and [environment configuration](https://render.com/docs/configure-environment-variables).
+Render supplies `PORT`. Health checks verify all required tables/columns and SELECT access using a query that returns no rows, then verify initial settings and an administrator exist. They return 503 until the intended database is fully initialized; a successful connection alone is insufficient. No migrations or repair run automatically. No Manus API/OAuth keys are required for the gym's own sign-in. See [Render web service setup](https://render.com/docs/web-services) and [environment configuration](https://render.com/docs/configure-environment-variables).
+
+If Neon's browser SQL Editor cannot connect, you can check the same database from a trusted terminal without exposing member records:
+
+```sh
+pnpm build:render
+pnpm db:check:postgres --confirm-target=neondb
+```
+
+Use the exact database name and a private PostgreSQL URL in `MIGRATION_DATABASE_URL` (or `DATABASE_URL`). The check is read-only. It exits 0 when ready, 1 when unavailable/incomplete, and 2 for an invalid/unconfirmed target. Output contains only readiness status and sanitized error metadata, never SQL parameters, connection strings or member data. See [DATABASE-SCHEMA.md](DATABASE-SCHEMA.md) for table and file details.
+
+Unexpected API errors show a safe message and reference ID. Match the ID to the structured server log's category/code/hint; logs omit raw queries, input, passwords and connection strings. For example, `42P01`/`42703` indicate a schema issue, `42501` privileges, and `28P01` database authentication. The old hosted error's cause was not established before its environment was deleted; do not assume a new database has the same cause.
 
 For Blueprint creation, review the target workspace, connect the repository, supply `DATABASE_URL` and `APP_ORIGIN`, then apply when ready. `sync: false` prompts only for initial creation; later secret changes belong in the provider environment. No database credentials belong in YAML.
 

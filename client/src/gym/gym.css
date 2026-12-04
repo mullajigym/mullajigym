@@ -1922,3 +1922,10 @@
     font-size: 15px;
   }
 }
+.gx-error-reference {
+  display: block;
+  margin-top: 10px;
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}

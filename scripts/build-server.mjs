@@ -27,12 +27,17 @@ if (
   const postgres = process.argv.includes("--postgres");
   const outfile = postgres ? "dist/postgres/index.js" : "dist/index.js";
   await build({
-    entryPoints: ["server/_core/index.ts"],
+    entryPoints: postgres
+      ? {
+          index: "server/_core/index.ts",
+          "check-database": "scripts/check-postgres.ts",
+        }
+      : ["server/_core/index.ts"],
     bundle: true,
     platform: "node",
     packages: "external",
     format: "esm",
-    outfile,
+    ...(postgres ? { outdir: "dist/postgres" } : { outfile }),
     plugins: postgres ? [postgresAliases] : [],
   });
   console.log(
