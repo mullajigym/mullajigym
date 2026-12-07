@@ -1,4 +1,5 @@
 import { duplicateKey } from "../database-errors";
+import { logSignInOutcome } from "./auth-diagnostics";
 import { visitInIstMonth } from "./calendar-sql";
 import { TRPCError } from "@trpc/server";
 import { and, asc, desc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
@@ -293,6 +294,10 @@ export const gymRouter = router({
         account?.passwordHash || "scrypt:invalid:" + "00".repeat(64)
       );
       if (!account || !valid) {
+        logSignInOutcome(
+          account ? "password_rejected" : "account_not_found",
+          ctx.requestId
+        );
         attempts.set(key, {
           count:
             previous && previous.until > Date.now() ? previous.count + 1 : 1,
@@ -309,12 +314,14 @@ export const gymRouter = router({
           .from(S.gymMemberArchives)
           .where(eq(S.gymMemberArchives.memberId, account.memberId))
           .limit(1);
-        if (archived)
+        if (archived) {
+          logSignInOutcome("membership_archived", ctx.requestId);
           throw new TRPCError({
             code: "FORBIDDEN",
             message:
               "This membership is archived. Ask the administrator to restore it.",
           });
+        }
       }
       attempts.delete(key);
       const oldToken = sessionToken(ctx.req);
@@ -332,6 +339,7 @@ export const gymRouter = router({
         ...cookieOptions(ctx.req),
         maxAge: 12 * 60 * 60_000,
       });
+      logSignInOutcome("session_created", ctx.requestId);
       return { success: true };
     }),
   logout: writeGuard.mutation(async ({ ctx }) => {
@@ -513,9 +521,7 @@ export const gymRouter = router({
           return { id };
         });
       } catch (error) {
-        if (
-          duplicateKey(error)
-        )
+        if (duplicateKey(error))
           throw new TRPCError({
             code: "CONFLICT",
             message: "That phone number or login is already registered.",
@@ -769,9 +775,7 @@ export const gymRouter = router({
           });
         });
       } catch (error) {
-        if (
-          duplicateKey(error)
-        )
+        if (duplicateKey(error))
           throw new TRPCError({
             code: "CONFLICT",
             message: "This member is already checked in.",
@@ -1035,9 +1039,7 @@ export const gymRouter = router({
             checkIn: S.gymVisits.checkIn,
           })
           .from(S.gymVisits)
-          .where(
-            visitInIstMonth(S.gymVisits.checkIn, input.month)
-          ),
+          .where(visitInIstMonth(S.gymVisits.checkIn, input.month)),
         settings(),
       ]);
       const today = istDay();

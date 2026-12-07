@@ -118,7 +118,9 @@ export function publicErrorShape(
         : shape.message,
     data: {
       ...data,
-      ...(error.code === "INTERNAL_SERVER_ERROR" && requestId
+      ...(["INTERNAL_SERVER_ERROR", "UNAUTHORIZED", "FORBIDDEN"].includes(
+        error.code
+      ) && requestId
         ? { errorId: requestId }
         : {}),
     },
