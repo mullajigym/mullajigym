@@ -46,8 +46,9 @@ export async function api(
     if (response.status === 401)
       dispatchEvent(new Event("mullaji-session-ended"));
     if (response.status >= 400)
-      throw new Error(
-        data.error || "Could not save. Try again when connected."
+      throw Object.assign(
+        new Error(data.error || "Could not save. Try again when connected."),
+        { status: response.status }
       );
     return data;
   }
@@ -64,8 +65,11 @@ export async function api(
   if (response.status === 401)
     dispatchEvent(new Event("mullaji-session-ended"));
   if (!response.ok)
-    throw new Error(
-      data.error || "Could not connect. Your saved records are safe."
+    throw Object.assign(
+      new Error(
+        data.error || "Could not connect. Your saved records are safe."
+      ),
+      { status: response.status }
     );
   return data;
 }

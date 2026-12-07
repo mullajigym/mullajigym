@@ -122,6 +122,10 @@ export function Modal({
   children: ReactNode;
 }) {
   const ref = useRef<HTMLElement>(null);
+  const closeRef = useRef(onClose);
+  useEffect(() => {
+    closeRef.current = onClose;
+  }, [onClose]);
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
     const previousOverflow = document.body.style.overflow;
@@ -130,7 +134,7 @@ export function Modal({
       ?.querySelector<HTMLElement>("input,select,textarea,button")
       ?.focus();
     const key = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") closeRef.current();
       if (event.key === "Tab") {
         const elements = [
           ...(ref.current?.querySelectorAll<HTMLElement>(
@@ -155,7 +159,7 @@ export function Modal({
       document.removeEventListener("keydown", key);
       before?.focus();
     };
-  }, [onClose]);
+  }, []);
   return (
     <div
       className="gx-modal-backdrop"

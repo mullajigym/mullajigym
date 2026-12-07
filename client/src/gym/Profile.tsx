@@ -20,6 +20,7 @@ import { Progress, Workouts } from "./Progress";
 import { PasswordForm } from "./Settings";
 import { MemberManagementActions, MemberTestEntries } from "./MemberManagement";
 import { WorkoutProgressReport } from "./WorkoutProgressReport";
+import { pendingFeeWhatsApp } from "@shared/member-contact";
 
 export function WeeklyReport({ profile }: { profile: Profile }) {
   const [anchor, setAnchor] = useState(istDay());
@@ -267,6 +268,26 @@ export function MemberProfile({
         <span>Administrator access · All member records</span>
       </div>
       <MemberManagementActions memberId={memberId} onDeleted={onBack} />
+      {pendingFeeWhatsApp(
+        profile.person.name,
+        profile.person.phone,
+        profile.fees.outstanding
+      ) && (
+        <a
+          className="gx-btn gx-btn-light"
+          href={
+            pendingFeeWhatsApp(
+              profile.person.name,
+              profile.person.phone,
+              profile.fees.outstanding
+            )!
+          }
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          WhatsApp pending-fee reminder · {money(profile.fees.outstanding)}
+        </a>
+      )}
       <div className="gx-tabs">
         {[
           "Overview",

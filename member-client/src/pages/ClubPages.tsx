@@ -1,3 +1,4 @@
+import AttendanceControls from "../AttendanceControls.tsx";
 import { useState, useEffect } from "react";
 import { Capacitor } from "@capacitor/core";
 import {
@@ -21,7 +22,6 @@ import { addDays, weekday, type Data } from "../../shared/domain.ts";
 import {
   money,
   dateLabel,
-  istTime,
 } from "../../shared/gymflow/club-helpers.ts";
 import {
   enableMemberReminders,
@@ -29,6 +29,7 @@ import {
   testMemberPhoneAlerts,
 } from "../memberReminders.ts";
 import { MemberClock, MemberDashboardMetrics } from "./MemberDashboard.tsx";
+import { DailyTargets, WeightGoalCard } from "../MemberGoals.tsx";
 const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const goals = { BULK: "Build muscle", LEAN: "Get lean", FIT: "Stay fit" };
 export function ClubSetup() {
@@ -42,6 +43,7 @@ export function ClubSetup() {
       sex: old?.sex || "UNSPECIFIED",
       activity: old?.activity || "SEDENTARY",
       trainingPlan: old?.trainingPlan || "SPLIT3",
+      goalKg: old?.goalKg || "",
     }),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
@@ -61,7 +63,7 @@ export function ClubSetup() {
         days: [1],
       });
       await ctx.refresh();
-      location.hash = "#/home";
+      location.hash = "#/reminders";
       ctx.notify("Your club profile and suggested weekly plan are ready.");
     } catch (e) {
       setError((e as Error).message);
@@ -96,13 +98,16 @@ export function ClubSetup() {
                 ],
                 ["initialCm", "Height (cm)", 120, 230],
                 ["age", "Age (18+)", 18, 100],
+                ["goalKg", "Target weight (kg)", 30, 300],
               ].map(([key, label, min, max]) => (
                 <label key={String(key)}>
                   <span>{label}</span>
                   <input
                     type="number"
                     required
-                    readOnly={!!old && key !== "age"}
+                    readOnly={
+                      !!old && (key === "initialKg" || key === "initialCm")
+                    }
                     min={Number(min)}
                     max={Number(max)}
                     step={key === "age" ? 1 : 0.1}
@@ -306,6 +311,7 @@ export function ClubHome() {
       <Heading
         title={`Welcome, ${ctx.state.profile.displayName.split(" ")[0]}.`}
         subtitle="MULLAJI GYM · MEMBERS CLUB"
+        action={<PageLink to="attendance">Check In / Scan NFC</PageLink>}
       />
       <MemberClock
         timezone={ctx.state.profile.timezone}
@@ -336,6 +342,18 @@ export function ClubHome() {
           <img src="/assets/brand/mullaji-gym-mark.svg" alt="" />
         </div>
       </div>
+      <DailyTargets />
+      <WeightGoalCard />
+      {!m.reminderSetupDone && (
+        <Card>
+          <h2>Choose your reminder times</h2>
+          <p className="muted">
+            Set drinking hours, water frequency and protein reminders, or choose
+            to keep notifications off.
+          </p>
+          <PageLink to="reminders">Set up my reminders</PageLink>
+        </Card>
+      )}
       <MemberDashboardMetrics
         member={m}
         items={ctx.state.items}
@@ -343,7 +361,11 @@ export function ClubHome() {
         busy={ctx.busy}
         onWater={() =>
           void ctx
-            .create("water", { date: ctx.today, amountMl: 250, notes: "" })
+            .create("water", {
+              date: ctx.today,
+              amountMl: m.waterPortionMl || 250,
+              notes: "",
+            })
             .catch(e => setError(e.message))
         }
       />
@@ -437,10 +459,14 @@ export function ClubHome() {
       <Card>
         <h2>Your reminders</h2>
         <p className="muted">
-          Water and protein targets, training and weekly check-ins. Water
-          reminders default to every two hours; protein is checked at 7 pm.
-          Quiet hours and completed targets are respected.
+          Water reminders: {m.reminderStart}–{m.reminderEnd}, every{" "}
+          {m.waterEveryMinutes} minutes. Protein:{" "}
+          {(m.proteinReminderTimes || ["19:00"]).join(", ")}. Quiet hours and
+          completed targets are respected.
         </p>
+        <PageLink to="reminders">
+          Edit water, protein & weekly reminder times
+        </PageLink>
         <Button
           onClick={() =>
             void enableMemberReminders(ctx.state)
@@ -739,119 +765,27 @@ export function FeesPage() {
   );
 }
 export function AttendancePage() {
-  const ctx = useApp(),
-    visits = ctx.state.club.visits;
+  const ctx = useApp();
   return (
     <>
-      <Heading title="Your attendance" subtitle="A SMALL DAILY COMMITMENT." />
-      <Card>
-        <CalendarCheck size={25} />
-        <h2>Tap the gym’s attendance tag.</h2>
-        <p className="muted">
-          The tag opens a confirmation for your signed-in account. Confirm Check
-          In when you arrive and Check Out when you leave.
-        </p>
-        <p className="note">
-          Only club tag confirmations and authorised desk entries appear here.
-          Older self-reported personal records are retained separately and do
-          not count toward the club leaderboard.
-        </p>
-        <PageLink to="club">Membership & club help</PageLink>
-      </Card>
-      <Card>
-        <h2>Your visits</h2>
-        {visits.length ? (
-          visits.map((v: Data) => (
-            <div className="measurement-row" key={v.id}>
-              <span>
-                <strong>{dateLabel(v.checkIn.slice(0, 10))}</strong>
-                <small>
-                  {v.source === "TAG_LINK" ? "Club tag" : "Front desk"}
-                </small>
-              </span>
-              <span>In {istTime(v.checkIn)}</span>
-              <span>
-                {v.checkOut ? "Out " + istTime(v.checkOut) : "Checked in"}
-              </span>
-            </div>
-          ))
-        ) : (
-          <p className="muted">No club visits recorded yet.</p>
-        )}
-      </Card>
+      <Heading
+        title="Your attendance"
+        subtitle="MANUAL OR NFC. YOUR OWN ACCOUNT."
+      />
+      <AttendanceControls refresh={ctx.refresh} notify={ctx.notify} />
     </>
   );
 }
 export function TagConfirmation({ tagKey }: { tagKey: string }) {
   const ctx = useApp();
-  const [pending, setPending] = useState<Data | null>(null),
-    [error, setError] = useState(""),
-    [busy, setBusy] = useState(false);
-  useEffect(() => {
-    let active = true;
-    api("/club/nfc/prepare", "POST", { key: tagKey })
-      .then(v => {
-        if (active) setPending(v);
-      })
-      .catch(e => {
-        if (active) setError(e.message);
-      });
-    return () => {
-      active = false;
-    };
-  }, [tagKey]);
   return (
     <>
-      <Heading title="Club attendance" subtitle="ONE TAG. YOUR OWN ACCOUNT." />
-      <Card>
-        <CalendarCheck size={28} />
-        <h2>
-          {pending
-            ? pending.action === "check-in"
-              ? "Ready to check in?"
-              : "Ready to check out?"
-            : "Reviewing your attendance…"}
-        </h2>
-        <p className="muted">
-          Signed in as {ctx.state.profile.displayName}. Opening a tag does not
-          record attendance until you confirm.
-        </p>
-        {pending && (
-          <>
-            <p className="note">
-              {pending.openVisit
-                ? "Checked in at " + istTime(pending.openVisit.checkIn)
-                : "No open visit. Confirm only when you arrive at the club."}
-            </p>
-            <Button
-              disabled={busy}
-              onClick={() => {
-                setBusy(true);
-                void api("/club/nfc/confirm", "POST", {
-                  token: pending.token,
-                  action: pending.action,
-                })
-                  .then(async () => {
-                    sessionStorage.removeItem("club_nfc_intent");
-                    await ctx.refresh();
-                    ctx.notify("Club " + pending.action + " saved.");
-                    location.hash = "#/attendance";
-                  })
-                  .catch(e => setError(e.message))
-                  .finally(() => setBusy(false));
-              }}
-            >
-              Confirm {pending.action === "check-in" ? "Check In" : "Check Out"}
-            </Button>
-          </>
-        )}
-        {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
-        <PageLink to="attendance">View attendance without confirming</PageLink>
-      </Card>
+      <Heading title="Club attendance" subtitle="REVIEW BEFORE CONFIRMING." />
+      <AttendanceControls
+        tagKey={tagKey}
+        refresh={ctx.refresh}
+        notify={ctx.notify}
+      />
     </>
   );
 }
@@ -871,7 +805,11 @@ export function LeaderboardPage() {
     ? [...data.rows].sort((a, b) =>
         tab === "training"
           ? b.trainingDays - a.trainingDays || a.memberNumber - b.memberNumber
-          : 0
+          : tab === "goal"
+            ? (b.goalProgress?.percent ?? -1) -
+                (a.goalProgress?.percent ?? -1) ||
+              a.memberNumber - b.memberNumber
+            : 0
       )
     : [];
   return (
@@ -898,6 +836,7 @@ export function LeaderboardPage() {
             ["attendance", "Attendance"],
             ["training", "Training"],
             ["body", "Body milestones"],
+            ["goal", "Goal progress"],
           ].map(([value, label]) => (
             <button
               role="tab"
@@ -912,7 +851,9 @@ export function LeaderboardPage() {
         <p className="muted">
           {tab === "body"
             ? "Shared monthly check-in badges. Lower BMI is not automatically better, and raw measurements stay private."
-            : "One qualifying day counts once. Tag/desk attendance and explicitly completed workout days are counted separately."}
+            : tab === "goal"
+              ? "Opt-in progress toward personal weight goals. Two check-ins at least a week apart are needed; exact weights remain private. This is not a fastest-weight-loss competition."
+              : "One qualifying day counts once. Manual, tag and desk attendance count together; completed workout days are counted separately."}
         </p>
         {error && (
           <p className="error" role="alert">
@@ -920,31 +861,37 @@ export function LeaderboardPage() {
           </p>
         )}
         {rows.length
-          ? rows.map((row, n) => (
-              <div className="club-ranking" key={row.memberNumber}>
-                <span>
-                  {tab === "body" ? (
-                    <Target size={20} />
-                  ) : (
-                    String(n + 1).padStart(2, "0")
-                  )}
-                </span>
-                <div>
+          ? rows
+              .filter(row => tab !== "goal" || row.goalProgress)
+              .map((row, n) => (
+                <div className="club-ranking" key={row.memberNumber}>
+                  <span>
+                    {tab === "body" ? (
+                      <Target size={20} />
+                    ) : (
+                      String(n + 1).padStart(2, "0")
+                    )}
+                  </span>
+                  <div>
+                    <strong>
+                      {row.name}
+                      {row.isYou ? " · You" : ""}
+                    </strong>
+                    <small>
+                      MG-{String(row.memberNumber).padStart(3, "0")}
+                    </small>
+                  </div>
                   <strong>
-                    {row.name}
-                    {row.isYou ? " · You" : ""}
+                    {tab === "goal"
+                      ? row.goalProgress?.label || "Goal progress private"
+                      : tab === "body"
+                        ? row.bodyBadge?.label || "Body progress private"
+                        : tab === "training"
+                          ? row.trainingDays + " training days"
+                          : row.attendanceDays + " attendance days"}
                   </strong>
-                  <small>MG-{String(row.memberNumber).padStart(3, "0")}</small>
                 </div>
-                <strong>
-                  {tab === "body"
-                    ? row.bodyBadge?.label || "Body progress private"
-                    : tab === "training"
-                      ? row.trainingDays + " training days"
-                      : row.attendanceDays + " attendance days"}
-                </strong>
-              </div>
-            ))
+              ))
           : !error && (
               <p className="muted">
                 No members have opted in for this view yet.
@@ -1039,8 +986,8 @@ export function ClubProfile() {
               }
             />
             <span>
-              Also share a monthly body-progress badge, without weight/BMI
-              values
+              Also share monthly body and goal-progress badges, without
+              weight/BMI values
             </span>
           </label>
           <button className="button">Save targets & sharing</button>

@@ -179,8 +179,9 @@ export function MemberManagementActions({
     onError: fail,
     onSuccess: async () => {
       setArchiveConfirm(false);
-      toast.success("Member archived. History kept.");
+      toast.success("Member removed from active members. History kept.");
       await refresh();
+      onDeleted();
     },
   });
   const restore = trpc.gym.management.restoreMember.useMutation({
@@ -223,7 +224,7 @@ export function MemberManagementActions({
           disabled={pending}
           onClick={() => setArchiveConfirm(true)}
         >
-          {data.archived ? "Restore member" : "Archive member"}
+          {data.archived ? "Restore member" : "Delete from active members"}
         </button>
         <button
           type="button"
@@ -269,7 +270,9 @@ export function MemberManagementActions({
       )}
       {archiveConfirm && (
         <Modal
-          title={data.archived ? "Restore member" : "Archive member"}
+          title={
+            data.archived ? "Restore member" : "Delete member from active list"
+          }
           onClose={() => setArchiveConfirm(false)}
         >
           <p className="gm-target">
@@ -301,7 +304,7 @@ export function MemberManagementActions({
                 ? "Saving…"
                 : data.archived
                   ? "Confirm restore"
-                  : "Confirm archive"}
+                  : "Confirm removal"}
             </button>
           </div>
         </Modal>

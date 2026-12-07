@@ -14,9 +14,14 @@ vi.mock("@capacitor/core", () => ({
 vi.mock("@capacitor/local-notifications", () => ({
   LocalNotifications: bridge,
 }));
+vi.mock("react", () => ({
+  useRef: (value: unknown) => ({ current: value }),
+  useEffect: (effect: () => void) => effect(),
+}));
 import {
   syncMemberNotifications,
   testMemberPhoneAlerts,
+  useMemberReminders,
 } from "../member-client/src/memberReminders";
 import { memberAlertSound } from "../member-client/shared/notification-sound";
 beforeEach(() => {
@@ -28,6 +33,12 @@ beforeEach(() => {
   bridge.getPending.mockResolvedValue({ notifications: [] });
   bridge.listChannels.mockResolvedValue({ channels: [] });
   bridge.schedule.mockResolvedValue({ notifications: [] });
+});
+it("loading or offline attendance does not cancel alerts already scheduled on the phone", async () => {
+  useMemberReminders(null);
+  await Promise.resolve();
+  expect(bridge.cancel).not.toHaveBeenCalled();
+  expect(bridge.getPending).not.toHaveBeenCalled();
 });
 it("schedules both water and protein with the provided tone without exact-alarm permission", async () => {
   await syncMemberNotifications({

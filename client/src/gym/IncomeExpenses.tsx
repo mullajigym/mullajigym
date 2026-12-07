@@ -16,6 +16,7 @@ import {
   useRefresh,
 } from "./common";
 import "./finance.css";
+import { ExpenseBill, readBillFile } from "./ExpenseBill";
 
 const categories = [
   "Rent",
@@ -51,21 +52,22 @@ function AddExpense({
   const [method, setMethod] = useState<(typeof methods)[number]>("Cash");
   const [isTest, setIsTest] = useState(false);
   const [key] = useState(requestId);
+  const [bill, setBill] = useState<File | null>(null);
+  const [saving, setSaving] = useState(false);
+  const uploadBill = trpc.gym.finances.uploadBill.useMutation();
   const refresh = useRefresh();
   const save = trpc.gym.finances.addExpense.useMutation({
     onError: fail,
-    onSuccess: async result => {
-      await refresh();
-      toast.success(result.created ? "Expense saved" : "Expense already saved");
-      onSaved(spentOn);
-    },
   });
   return (
-    <Modal title="Add expense" onClose={() => !save.isPending && onClose()}>
+    <Modal
+      title="Add expense"
+      onClose={() => !save.isPending && !saving && onClose()}
+    >
       <form
-        onSubmit={event => {
+        onSubmit={async event => {
           event.preventDefault();
-          if (save.isPending) return;
+          if (save.isPending || saving) return;
           if (!/^\d+(?:\.\d{1,2})?$/.test(amount)) {
             toast.error("Enter an INR amount with up to two decimal places.");
             return;
@@ -80,15 +82,38 @@ function AddExpense({
             toast.error("Enter an amount between ₹0.01 and ₹2,14,74,836.47.");
             return;
           }
-          save.mutate({
-            amount: value,
-            spentOn,
-            category: category === "Other" ? customCategory : category,
-            description,
-            method,
-            requestId: key,
-            isTest,
-          });
+          setSaving(true);
+          try {
+            const document = bill ? await readBillFile(bill) : null;
+            const result = await save.mutateAsync({
+              amount: value,
+              spentOn,
+              category: category === "Other" ? customCategory : category,
+              description,
+              method,
+              requestId: key,
+              isTest,
+            });
+            if (document)
+              await uploadBill.mutateAsync({
+                expenseId: result.id,
+                ...document,
+                expectedHash: null,
+              });
+            await refresh();
+            toast.success(
+              document
+                ? "Expense and private bill saved"
+                : result.created
+                  ? "Expense saved"
+                  : "Expense already saved"
+            );
+            onSaved(spentOn);
+          } catch (error) {
+            toast.error((error as Error).message);
+          } finally {
+            setSaving(false);
+          }
         }}
       >
         <div className="gx-form-grid">
@@ -103,7 +128,7 @@ function AddExpense({
               step="0.01"
               value={amount}
               onChange={event => setAmount(event.target.value)}
-              disabled={save.isPending}
+              disabled={save.isPending || saving}
             />
           </label>
           <label className="gx-field">
@@ -114,16 +139,17 @@ function AddExpense({
               max={istDay()}
               value={spentOn}
               onChange={event => setSpentOn(event.target.value)}
-              disabled={save.isPending}
+              disabled={save.isPending || saving}
             />
           </label>
           <label className="gx-field">
             Category
             <select
+              aria-label="Category"
               required
               value={category}
               onChange={event => setCategory(event.target.value)}
-              disabled={save.isPending}
+              disabled={save.isPending || saving}
             >
               <option value="" disabled>
                 Choose a category
@@ -138,7 +164,7 @@ function AddExpense({
             <select
               value={method}
               onChange={event => setMethod(event.target.value as typeof method)}
-              disabled={save.isPending}
+              disabled={save.isPending || saving}
             >
               {methods.map(item => (
                 <option key={item}>{item}</option>
@@ -154,27 +180,41 @@ function AddExpense({
               maxLength={100}
               value={customCategory}
               onChange={event => setCustomCategory(event.target.value)}
-              disabled={save.isPending}
+              disabled={save.isPending || saving}
             />
           </label>
         )}
         <label className="gx-field">
           Description
           <textarea
+            aria-label="Description"
             required
             maxLength={1000}
             rows={3}
             value={description}
             onChange={event => setDescription(event.target.value)}
-            disabled={save.isPending}
+            disabled={save.isPending || saving}
           />
+        </label>
+        <label className="gx-field">
+          Bill / receipt (optional)
+          <input
+            type="file"
+            aria-label="Bill / receipt (optional)"
+            accept="image/jpeg,image/png,application/pdf"
+            disabled={saving}
+            onChange={event => setBill(event.target.files?.[0] || null)}
+          />
+          <small>
+            JPG, PNG or PDF · up to 2 MB · administrator access only.
+          </small>
         </label>
         <label className="gf-expense-test">
           <input
             type="checkbox"
             checked={isTest}
             onChange={event => setIsTest(event.target.checked)}
-            disabled={save.isPending}
+            disabled={save.isPending || saving}
           />{" "}
           This is a test entry
         </label>
@@ -186,13 +226,13 @@ function AddExpense({
           <button
             type="button"
             className="gx-btn gx-btn-light"
-            disabled={save.isPending}
+            disabled={save.isPending || saving}
             onClick={onClose}
           >
             Cancel
           </button>
-          <button className="gx-btn" disabled={save.isPending}>
-            {save.isPending ? "Saving…" : "Save expense"}
+          <button className="gx-btn" disabled={save.isPending || saving}>
+            {save.isPending || saving ? "Saving…" : "Save expense"}
           </button>
         </div>
       </form>
@@ -337,24 +377,27 @@ export function IncomeExpenses({
                           </td>
                           <td>
                             {expense ? (
-                              <TestEntryActions
-                                kind="expense"
-                                id={expense.id}
-                                entry={{
-                                  label: `Expense #${expense.id}: ${expense.description}`,
-                                  isTest: expense.isTest,
-                                  canModify: expense.canModify,
-                                  blockedReason: expense.blockedReason,
-                                  data: {
-                                    amount: expense.amount,
-                                    spentOn: expense.spentOn,
-                                    category: expense.category,
-                                    description: expense.description,
-                                    method: expense.method,
-                                  },
-                                }}
-                                onChanged={refresh}
-                              />
+                              <>
+                                <ExpenseBill expenseId={expense.id} />
+                                <TestEntryActions
+                                  kind="expense"
+                                  id={expense.id}
+                                  entry={{
+                                    label: `Expense #${expense.id}: ${expense.description}`,
+                                    isTest: expense.isTest,
+                                    canModify: expense.canModify,
+                                    blockedReason: expense.blockedReason,
+                                    data: {
+                                      amount: expense.amount,
+                                      spentOn: expense.spentOn,
+                                      category: expense.category,
+                                      description: expense.description,
+                                      method: expense.method,
+                                    },
+                                  }}
+                                  onChanged={refresh}
+                                />
+                              </>
                             ) : (
                               <button
                                 className="gx-link"

@@ -255,7 +255,7 @@ async page => {
     headers: { Origin: base, "X-CSRF-Token": me.csrf },
     data: {},
   });
-  await page.getByRole('button',{name:'+250 mL water',exact:true}).click();
+  await page.getByRole('button',{name:/^\+\d+ mL water$/,exact:true}).click();
   await page
     .getByRole("heading", { name: "Welcome back.", exact: true })
     .waitFor();

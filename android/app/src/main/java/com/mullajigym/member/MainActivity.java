@@ -18,6 +18,7 @@ public class MainActivity extends BridgeActivity {
     }
     @Override public void onCreate(Bundle savedInstanceState) {
         setIntent(attendanceIntent(getIntent()));
+        registerPlugin(AttendanceNfcPlugin.class);
         super.onCreate(savedInstanceState);
     }
     @Override protected void onNewIntent(Intent intent) {

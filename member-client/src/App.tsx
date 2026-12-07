@@ -41,6 +41,16 @@ import {
 } from "./pages/ClubPages.tsx";
 import { parseNfcPath } from "../shared/gymflow/nfc-link.ts";
 import { attendanceAppLink } from "../../shared/attendance-app-link";
+import { EvolixCredit } from "../../shared/EvolixCredit";
+import { ReminderSettings, DailyTargets } from "./MemberGoals.tsx";
+import AttendanceControls from "./AttendanceControls.tsx";
+import {
+  rememberAttendance,
+  resumeAttendance,
+  lockOfflineAttendance,
+  syncAttendance,
+  type AttendanceCache,
+} from "./attendanceOffline.ts";
 const nav = [
   { id: "home", label: "Home", icon: House },
   { id: "gym", label: "Train", icon: Dumbbell },
@@ -54,6 +64,8 @@ function initialRoute() {
   return intent ? "attendance-tap/" + intent.key : "home";
 }
 export default function App() {
+  const [offlineAttendance, setOfflineAttendance] =
+    useState<AttendanceCache | null>(null);
   const [user, setUser] = useState<Data | null>(null),
     [checked, setChecked] = useState(false),
     [state, setState] = useState<State | null>(null),
@@ -68,6 +80,8 @@ export default function App() {
   useMemberReminders(state);
   useEffect(() => {
     const expire = () => {
+      lockOfflineAttendance();
+      setOfflineAttendance(null);
       setCsrf("");
       setUser(null);
       setState(null);
@@ -111,28 +125,78 @@ export default function App() {
   }, []);
   const refresh = useCallback(async () => {
     try {
-      setState(await api("/state"));
+      const next = await api("/state");
+      setState(next);
+      if (user)
+        await rememberAttendance(
+          user,
+          next.club.visits,
+          !!next.club.membership.active
+        ).catch(() => {
+          setToast(
+            "Offline attendance storage is unavailable on this device. Connect before recording attendance."
+          );
+        });
       setError("");
     } catch (e) {
       setError((e as Error).message);
       throw e;
     }
-  }, []);
+  }, [user]);
   useEffect(() => {
     if ("serviceWorker" in navigator)
       void navigator.serviceWorker.register("/sw.js").catch(() => {});
     void api("/auth/me")
       .then(data => {
+        if (data.user.role !== "member") lockOfflineAttendance();
         setCsrf(data.csrf);
         setUser(data.user);
       })
-      .catch(() => {})
+      .catch(async error => {
+        if (!error.status)
+          setOfflineAttendance(await resumeAttendance().catch(() => null));
+      })
       .finally(() => setChecked(true));
   }, []);
   useEffect(() => {
     if (user && (!user.role || user.role === "member"))
-      void refresh().catch(() => {});
+      void refresh()
+        .then(() => syncAttendance(api, setCsrf))
+        .then(refresh)
+        .catch(() => {});
   }, [user, refresh]);
+  useEffect(() => {
+    if (!user && !offlineAttendance) return;
+    const upload = () => {
+      void api("/auth/me")
+        .then(async auth => {
+          setCsrf(auth.csrf);
+          if (offlineAttendance && auth.user.id !== offlineAttendance.user.id)
+            throw new Error(
+              "Sign in with the account that recorded your offline attendance."
+            );
+          await syncAttendance(api, setCsrf);
+          setOfflineAttendance(null);
+          setUser(previous =>
+            previous?.id === auth.user.id ? previous : auth.user
+          );
+          if (user) await refresh();
+        })
+        .catch(() => {});
+    };
+    addEventListener("online", upload);
+    const retry = setInterval(upload, 30000);
+    const listener = Capacitor.isNativePlatform()
+      ? NativeApp.addListener("appStateChange", ({ isActive }) => {
+          if (isActive) upload();
+        })
+      : null;
+    return () => {
+      removeEventListener("online", upload);
+      clearInterval(retry);
+      if (listener) void listener.then(handle => handle.remove());
+    };
+  }, [user, refresh, offlineAttendance]);
   useEffect(() => {
     if (user?.role && user.role !== "member") location.replace(clubRecordsHref);
   }, [user]);
@@ -228,6 +292,7 @@ export default function App() {
   const profile = (data: Data) => run(() => api("/profile", "PUT", data));
   async function logout() {
     await api("/auth/logout", "POST", {});
+    lockOfflineAttendance();
     void syncMemberNotifications(null);
     setCsrf("");
     setUser(null);
@@ -241,10 +306,62 @@ export default function App() {
         <p>Opening your club…</p>
       </div>
     );
+  if (offlineAttendance)
+    return (
+      <div className="app-shell club-shell">
+        <main id="main">
+          <header className="heading">
+            <div>
+              <p className="eyebrow">MULLAJI GYM</p>
+              <h1>Your attendance</h1>
+              <p className="muted">
+                Offline · {offlineAttendance.user.displayName}
+              </p>
+            </div>
+          </header>
+          <AttendanceControls
+            offline
+            tagKey={
+              route.startsWith("attendance-tap/")
+                ? route.split("/")[1]
+                : undefined
+            }
+            refresh={async () => {
+              await syncAttendance(api, setCsrf);
+              const auth = await api("/auth/me");
+              setCsrf(auth.csrf);
+              setOfflineAttendance(null);
+              setUser(auth.user);
+            }}
+            notify={setToast}
+          />
+          <p className="note">
+            Offline access resumes a recent signed-in session for attendance
+            only. Reconnect to use workouts, fees and your full dashboard.
+            Upload resumes when the app is open or returns to the foreground.
+          </p>
+          <Button
+            secondary
+            onClick={() => {
+              lockOfflineAttendance();
+              setOfflineAttendance(null);
+            }}
+          >
+            Lock and sign in
+          </Button>
+          {toast && (
+            <p role="status" className="toast">
+              {toast}
+            </p>
+          )}
+        </main>
+      </div>
+    );
   if (!user)
     return (
       <Auth
         onSignedIn={data => {
+          lockOfflineAttendance();
           setCsrf(data.csrf);
           setUser(data.user);
         }}
@@ -301,10 +418,25 @@ export default function App() {
     ].includes(page)
   )
     content = <ClubDesk />;
-  else if (!staff && (!state.member || !state.member.trainingPlan))
+  else if (page === "attendance") content = <AttendancePage />;
+  else if (
+    !staff &&
+    (!state.member ||
+      !state.member.trainingPlan ||
+      (!state.member.goalKg &&
+        ["home", "gym", "member-profile"].includes(page)))
+  )
     content = <ClubSetup />;
   else
     switch (page) {
+      case "reminders":
+        content = (
+          <>
+            <DailyTargets />
+            <ReminderSettings />
+          </>
+        );
+        break;
       case "gym":
         content = <GymPage />;
         break;
@@ -381,6 +513,13 @@ export default function App() {
             <a className="icon-button" href="#/club" aria-label="Club account">
               <Settings size={21} />
             </a>
+            <button
+              className="icon-button"
+              aria-label="Sign out of this account"
+              onClick={() => void logout()}
+            >
+              <LogOut size={20} />
+            </button>
           </div>
           {error && (
             <p className="error" role="alert">
@@ -389,7 +528,7 @@ export default function App() {
           )}
           {content}
           <footer className="page-footer">
-            MULLAJI GYM · YOUR COMMITMENT, YOUR PROGRESS.
+            <EvolixCredit />
           </footer>
         </main>
         {state.member && state.profile.mori && !staff && (
@@ -553,6 +692,7 @@ function Auth({ onSignedIn }: { onSignedIn: (data: Data) => void }) {
           <p className="auth-access-help">
             Use your existing Mullaji Gym member login.
           </p>
+          <EvolixCredit />
         </div>
       </section>
     </div>

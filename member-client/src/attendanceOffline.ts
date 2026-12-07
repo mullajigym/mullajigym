@@ -1,0 +1,303 @@
+import type { Data } from "../shared/domain.ts";
+import type { AttendanceEvent } from "../../server/member-app/attendance";
+
+export type Visit = {
+  id: number;
+  checkIn: string;
+  checkOut: string | null;
+  source?: string;
+};
+export type QueuedAttendance = { event: AttendanceEvent; error?: string };
+export type AttendanceCache = {
+  user: Data;
+  visits: Visit[];
+  active: boolean;
+  verifiedAt: number;
+  queue: QueuedAttendance[];
+  reviewArchive?: QueuedAttendance[];
+};
+type Stored = {
+  owner: string;
+  key: CryptoKey;
+  iv: Uint8Array;
+  encrypted: ArrayBuffer;
+};
+const pointer = "mullaji-attendance-active-v1";
+let database: Promise<IDBDatabase> | undefined;
+let tail: Promise<unknown> = Promise.resolve();
+const changed = () => dispatchEvent(new Event("mullaji-attendance-changed"));
+
+function db() {
+  return (database ??= new Promise((resolve, reject) => {
+    const request = indexedDB.open("mullaji-attendance-v1", 1);
+    request.onupgradeneeded = () =>
+      request.result.createObjectStore("accounts", { keyPath: "owner" });
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => {
+      database = undefined;
+      reject(
+        new Error(
+          "Phone storage is unavailable. Connect before recording attendance."
+        )
+      );
+    };
+  }));
+}
+async function read(owner: string): Promise<Stored | undefined> {
+  const database = await db();
+  return new Promise((resolve, reject) => {
+    const request = database
+      .transaction("accounts")
+      .objectStore("accounts")
+      .get(owner);
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+async function decrypt(stored: Stored): Promise<AttendanceCache> {
+  const plain = await crypto.subtle.decrypt(
+    {
+      name: "AES-GCM",
+      iv: stored.iv as Uint8Array<ArrayBuffer>,
+      additionalData: new TextEncoder().encode(stored.owner),
+    },
+    stored.key,
+    stored.encrypted
+  );
+  const value = JSON.parse(new TextDecoder().decode(plain));
+  if (String(value.user.id) !== stored.owner)
+    throw new Error("Saved attendance belongs to a different account.");
+  return value;
+}
+async function write(owner: string, key: CryptoKey, value: AttendanceCache) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const encrypted = await crypto.subtle.encrypt(
+    { name: "AES-GCM", iv, additionalData: new TextEncoder().encode(owner) },
+    key,
+    new TextEncoder().encode(JSON.stringify(value))
+  );
+  const database = await db();
+  await new Promise<void>((resolve, reject) => {
+    const transaction = database.transaction("accounts", "readwrite");
+    transaction.objectStore("accounts").put({ owner, key, iv, encrypted });
+    transaction.oncomplete = () => resolve();
+    transaction.onerror = () => reject(transaction.error);
+    transaction.onabort = () =>
+      reject(
+        transaction.error ||
+          new Error(
+            "Attendance was not saved. Free some storage and try again."
+          )
+      );
+  });
+  changed();
+}
+function exclusive<T>(run: () => Promise<T>): Promise<T> {
+  const locked = async (): Promise<T> =>
+    typeof navigator !== "undefined" && navigator.locks
+      ? await navigator.locks.request("mullaji-attendance-v1", run)
+      : await run();
+  const next = tail.then(locked, locked);
+  tail = next.catch(() => {});
+  return next;
+}
+export function lockOfflineAttendance() {
+  localStorage.removeItem(pointer);
+  changed();
+}
+export async function loadAttendance(): Promise<AttendanceCache | null> {
+  const owner = localStorage.getItem(pointer);
+  if (!owner) return null;
+  const stored = await read(owner);
+  return stored ? decrypt(stored) : null;
+}
+export async function resumeAttendance() {
+  const value = await loadAttendance();
+  // Offline access only resumes a recently verified, still signed-in device session.
+  return value && value.verifiedAt > Date.now() - 12 * 3600000 ? value : null;
+}
+export function rememberAttendance(
+  user: Data,
+  visits: Visit[],
+  active: boolean
+) {
+  if (!user.id || user.role !== "member") return Promise.resolve();
+  return exclusive(async () => {
+    const owner = String(user.id),
+      stored = await read(owner);
+    const old = stored ? await decrypt(stored) : null;
+    const key =
+      stored?.key ||
+      (await crypto.subtle.generateKey(
+        { name: "AES-GCM", length: 256 },
+        false,
+        ["encrypt", "decrypt"]
+      ));
+    await write(owner, key, {
+      user,
+      visits,
+      active,
+      verifiedAt: Date.now(),
+      queue: old?.queue || [],
+      reviewArchive: old?.reviewArchive || [],
+    });
+    localStorage.setItem(pointer, owner);
+    changed();
+  });
+}
+export function attendanceView(cache: AttendanceCache) {
+  const visits = cache.visits.map(v => ({ ...v }));
+  for (const { event, error } of cache.queue) {
+    if (error) break;
+    if (event.action === "check-in")
+      visits.unshift({
+        id: -1,
+        checkIn: event.recordedAt,
+        checkOut: null,
+        source: "PENDING",
+      });
+    else {
+      const open = visits.find(v => !v.checkOut);
+      if (open) open.checkOut = event.recordedAt;
+    }
+  }
+  return visits;
+}
+export function recordAttendance(
+  source: "MANUAL" | "NFC",
+  tagKey?: string,
+  intendedAction?: "check-in" | "check-out"
+) {
+  return exclusive(async () => {
+    const owner = localStorage.getItem(pointer),
+      stored = owner ? await read(owner) : undefined;
+    if (!owner || !stored)
+      throw new Error(
+        "Sign in online once to prepare offline attendance on this phone."
+      );
+    const value = await decrypt(stored);
+    if (!value.active)
+      throw new Error(
+        "Your membership is inactive. Ask the front desk for help."
+      );
+    if (value.verifiedAt < Date.now() - 12 * 3600000)
+      throw new Error(
+        "Sign in online again before recording attendance. Previously saved entries are safe."
+      );
+    if (value.queue.some(q => q.error))
+      throw new Error(
+        "An earlier attendance entry needs review. Connect and resolve it before recording another."
+      );
+    if (value.queue.length >= 200)
+      throw new Error(
+        "Connect to upload your saved attendance before adding more."
+      );
+    const visible = attendanceView(value),
+      open = visible.find(v => !v.checkOut);
+    const last = value.queue.at(-1)?.event;
+    if (intendedAction && intendedAction !== (open ? "check-out" : "check-in"))
+      throw new Error(
+        "Your attendance changed. Review the current visit before confirming again."
+      );
+    const event: AttendanceEvent = {
+      id: crypto.randomUUID(),
+      source,
+      action: open ? "check-out" : "check-in",
+      recordedAt: new Date().toISOString(),
+      expectedLatestId: value.visits.length
+        ? Math.max(...value.visits.map(v => v.id))
+        : null,
+      expectedOpenId: value.visits.find(v => !v.checkOut)?.id ?? null,
+      ...(last ? { parentId: last.id } : {}),
+      ...(tagKey ? { tagKey } : {}),
+    };
+    value.queue.push({ event });
+    await write(owner, stored.key, value);
+    return event;
+  });
+}
+type Transport = (
+  path: string,
+  method?: string,
+  body?: unknown
+) => Promise<any>;
+export async function retainAttendanceForReview(send: Transport) {
+  const owner = localStorage.getItem(pointer),
+    auth = await send("/auth/me");
+  if (!owner || String(auth.user.id) !== owner)
+    throw new Error("Sign in with the account that recorded these entries.");
+  const state = await send("/state");
+  await exclusive(async () => {
+    if (localStorage.getItem(pointer) !== owner)
+      throw new Error("Your account changed. Sign in again.");
+    const stored = await read(owner);
+    if (!stored) return;
+    const value = await decrypt(stored);
+    if (!value.queue.some(q => q.error))
+      throw new Error("There are no conflicting entries to review.");
+    value.reviewArchive = [
+      ...(value.reviewArchive || []),
+      ...value.queue.map(q => ({
+        ...q,
+        error:
+          q.error ||
+          "Dependent entry retained for front-desk review; not uploaded.",
+      })),
+    ];
+    value.queue = [];
+    value.visits = state.club.visits;
+    value.active = !!state.club.membership.active;
+    await write(owner, stored.key, value);
+  });
+}
+let syncing: Promise<void> | null = null;
+export function syncAttendance(
+  send: Transport,
+  setCsrf: (value: string) => void
+): Promise<void> {
+  if (syncing) return syncing;
+  syncing = exclusive(async () => {
+    const owner = localStorage.getItem(pointer);
+    if (!owner) return;
+    const stored = await read(owner);
+    if (!stored) return;
+    const value = await decrypt(stored);
+    if (!value.queue.length) return;
+    const auth = await send("/auth/me");
+    if (String(auth.user.id) !== owner)
+      throw new Error(
+        "Sign in with the account that recorded this attendance before uploading."
+      );
+    setCsrf(auth.csrf);
+    value.verifiedAt = Date.now();
+    while (value.queue.length) {
+      // A sign-out/account change never sends another queued event for the previous owner.
+      if (localStorage.getItem(pointer) !== owner) return;
+      const pending = value.queue[0];
+      if (pending.error) break;
+      try {
+        const result = await send(
+          "/club/attendance/events",
+          "POST",
+          pending.event
+        );
+        value.visits = [
+          result.visit,
+          ...value.visits.filter(v => v.id !== result.visit.id),
+        ];
+        value.queue.shift();
+        await write(owner, stored.key, value);
+      } catch (error) {
+        const status = (error as { status?: number }).status;
+        if (status && ![401, 408, 429].includes(status) && status < 500) {
+          pending.error = (error as Error).message;
+          await write(owner, stored.key, value);
+        }
+        throw error;
+      }
+    }
+  }).finally(() => {
+    syncing = null;
+  });
+  return syncing;
+}

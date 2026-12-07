@@ -13,6 +13,7 @@ import type { GymAccount } from "@shared/gym";
 import { parseNfcPath } from "@shared/nfc-link";
 import { Capacitor } from "@capacitor/core";
 import "./nfc.css";
+import { lockOfflineAttendance } from "../../../member-client/src/attendanceOffline";
 
 const AuthContext = createContext<{
   account: GymAccount;
@@ -36,6 +37,7 @@ export function GymGate({ children }: { children: ReactNode }) {
     });
   const logout = trpc.gym.logout.useMutation({
     onSuccess: () => {
+      lockOfflineAttendance();
       if (Capacitor.isNativePlatform())
         void import("../../../member-client/src/memberReminders")
           .then(m => m.syncMemberNotifications(null))
@@ -69,6 +71,7 @@ export function GymGate({ children }: { children: ReactNode }) {
     return (
       <Login
         onLogin={async () => {
+          lockOfflineAttendance();
           clearPersonalQueries();
           await session.refetch();
         }}
@@ -187,8 +190,10 @@ function Login({ onLogin }: { onLogin: () => Promise<void> }) {
           <small className="gx-login-note">
             Your account determines which records you can access.
           </small>
+          <EvolixCredit />
         </div>
       </section>
     </main>
   );
 }
+import { EvolixCredit } from "@shared/EvolixCredit";

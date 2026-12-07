@@ -132,11 +132,13 @@ export async function enableMemberReminders(state: State) {
 export function useMemberReminders(state: State | null) {
   const delivered = useRef(new Set<string>());
   useEffect(() => {
-    void syncMemberNotifications(state).catch(() => {});
     if (!state) {
       delivered.current.clear();
       return;
     }
+    // Loading or offline attendance mode must not cancel alerts already on the phone.
+    // Sign-out/session revocation explicitly call syncMemberNotifications(null).
+    void syncMemberNotifications(state).catch(() => {});
     if (
       Capacitor.isNativePlatform() ||
       !state.member?.reminders ||

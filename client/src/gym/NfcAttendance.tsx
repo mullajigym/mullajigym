@@ -226,7 +226,9 @@ function NfcAttendanceFlow({ path }: { path: string }) {
           An NFC link can be copied or shared. It does not prove that someone is
           physically at the gym.
         </p>
-        <footer className="gx-nfc-credit">Powered by Evolix Studio</footer>
+        <footer className="gx-nfc-credit">
+          <EvolixCredit />
+        </footer>
       </div>
       {popupOpen && !result && account.role === "member" && (
         <Modal title="Confirm attendance" onClose={closePopup}>
@@ -351,3 +353,4 @@ function NfcAttendanceFlow({ path }: { path: string }) {
     </main>
   );
 }
+import { EvolixCredit } from "@shared/EvolixCredit";

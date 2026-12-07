@@ -255,8 +255,8 @@ export default function HomePage() {
         <div className="gf-content">
           <GymWorkspace activeNav={activeNav} navigate={navigate} />
           <footer className="gf-footer">
-            <span>Powered by Evolix Studio</span>
-            <span>Records saved to local database · IST</span>
+            <EvolixCredit />
+            <span>Private club records · IST</span>
           </footer>
         </div>
       </main>
@@ -297,3 +297,4 @@ export default function HomePage() {
     </div>
   );
 }
+import { EvolixCredit } from "@shared/EvolixCredit";

@@ -18,6 +18,7 @@ import {
   useRefresh,
 } from "./common";
 import { MemberProfile } from "./Profile";
+import { memberMatches, pendingFeeWhatsApp } from "@shared/member-contact";
 
 export function Members() {
   const members = trpc.gym.members.useQuery();
@@ -42,9 +43,13 @@ export function Members() {
   const visible = people.filter(
     person =>
       (includeArchived || !metadata.get(person.id)?.archived) &&
-      `${person.name} ${person.phone} GF-${person.id}`
-        .toLowerCase()
-        .includes(search.toLowerCase()) &&
+      memberMatches(
+        search,
+        person.name,
+        person.phone,
+        `GF-${person.id}`,
+        `GF-${String(person.id).padStart(4, "0")}`
+      ) &&
       (status === "All statuses" || person.feeStatus === status)
   );
   return (
@@ -180,6 +185,33 @@ export function Members() {
                     >
                       View profile
                     </button>
+                    <button
+                      className="gx-link"
+                      onClick={() => setSelected(person.id)}
+                      aria-label={`Edit or delete ${person.name}`}
+                    >
+                      Edit / delete member
+                    </button>
+                    {pendingFeeWhatsApp(
+                      person.name,
+                      person.phone,
+                      person.outstanding
+                    ) && (
+                      <a
+                        className="gx-link"
+                        href={
+                          pendingFeeWhatsApp(
+                            person.name,
+                            person.phone,
+                            person.outstanding
+                          )!
+                        }
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        WhatsApp fee reminder
+                      </a>
+                    )}
                   </td>
                 </tr>
               ))}

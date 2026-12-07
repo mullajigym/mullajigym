@@ -17,7 +17,7 @@ public class InstalledPackageTest {
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         assertEquals("com.mullajigym.member", context.getPackageName());
         PackageInfo info = context.getPackageManager().getPackageInfo(context.getPackageName(), PackageManager.GET_PERMISSIONS);
-        assertEquals("0.6.1-live", info.versionName);
+        assertEquals("0.7.0-live", info.versionName);
         assertTrue(Arrays.asList(info.requestedPermissions).contains("android.permission.NFC"));
         assertTrue(Arrays.asList(info.requestedPermissions).contains("android.permission.USE_BIOMETRIC"));
         assertTrue(Arrays.asList(info.requestedPermissions).contains("android.permission.POST_NOTIFICATIONS"));
