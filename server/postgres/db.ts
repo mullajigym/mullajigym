@@ -101,6 +101,36 @@ export async function getDb(): Promise<NonNullable<
       console.error("[Database] Idle PostgreSQL connection failed.")
     );
     db = compatible(drizzle(pool));
+    // Temporary incident baseline: a read-only aggregate checksum lets the owner
+    // compare this runtime with the intended Neon branch without exporting rows,
+    // connection URLs, usernames or password hashes. Failure never blocks sign-in.
+    void pool
+      .query(
+        `SELECT count(*)::integer AS account_count,
+      md5(COALESCE(string_agg(to_jsonb(a)::text, '' ORDER BY to_jsonb(a)::text), '')) AS fingerprint
+      FROM gym_accounts a`
+      )
+      .then(({ rows }) => {
+        const snapshot = rows[0];
+        if (
+          Number.isSafeInteger(snapshot?.account_count) &&
+          /^[a-f0-9]{32}$/.test(snapshot?.fingerprint)
+        )
+          console.info(
+            "[GymAuth]",
+            JSON.stringify({
+              event: "database_account_snapshot",
+              accountCount: snapshot.account_count,
+              fingerprint: snapshot.fingerprint,
+            })
+          );
+      })
+      .catch(() =>
+        console.info(
+          "[GymAuth]",
+          JSON.stringify({ event: "database_snapshot_unavailable" })
+        )
+      );
   }
   return db || null;
 }

@@ -87,6 +87,7 @@ describe("Safe public errors and internal diagnostics", () => {
     const body = (await response.json()).error.json;
     expect(response.status).toBe(401);
     expect(body.message).toBe("The login or password is incorrect.");
+    expect(body.data.errorId).toBe(response.headers.get("X-Request-ID"));
     expect(body.data).not.toHaveProperty("stack");
   });
   it.each([
