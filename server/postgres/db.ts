@@ -153,7 +153,7 @@ export async function upsertUser(user: S.InsertUser) {
     lastSignedIn: user.lastSignedIn ?? new Date(),
   };
   if (!values.role && user.openId === ENV.ownerOpenId) values.role = "admin";
-  const { openId, ...set } = values;
+  const { openId: _openId, ...set } = values;
   await db.insert(S.users).values(values).onDuplicateKeyUpdate({ set });
 }
 export async function getUserByOpenId(openId: string) {

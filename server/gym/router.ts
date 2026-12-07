@@ -1092,7 +1092,7 @@ export const gymRouter = router({
             row.days !== rows[i - 1].days
           )
             rank = i + 1;
-          const { ratio, ...safe } = row;
+          const { ratio: _ratio, ...safe } = row;
           return { ...safe, rank };
         }),
       };
