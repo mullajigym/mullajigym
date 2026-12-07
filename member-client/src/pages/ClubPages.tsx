@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { Capacitor } from "@capacitor/core";
 import {
   ArrowUpRight,
   CalendarCheck,
@@ -11,7 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { useApp } from "../context.tsx";
-import { api } from "../api.ts";
+import { api, clubRecordsHref } from "../api.ts";
 import { Card, Heading, Button, PageLink } from "../components.tsx";
 import { QuickSignInCard } from "./MemberPages.tsx";
 import { clubPlan, clubTargets, trainingPlanLabel } from "../../shared/club.ts";
@@ -25,6 +26,7 @@ import {
 import {
   enableMemberReminders,
   previewMemberAlert,
+  testMemberPhoneAlerts,
 } from "../memberReminders.ts";
 import { MemberClock, MemberDashboardMetrics } from "./MemberDashboard.tsx";
 const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -461,6 +463,18 @@ export function ClubHome() {
         >
           Preview alert sound
         </Button>
+        {Capacitor.isNativePlatform() && (
+          <Button
+            secondary
+            onClick={() =>
+              void testMemberPhoneAlerts()
+                .then(ctx.notify)
+                .catch(e => setError(e.message))
+            }
+          >
+            Test water & protein phone alerts
+          </Button>
+        )}
         {m.reminders && (
           <Button
             secondary
@@ -568,7 +582,7 @@ export function ClubHub() {
       )}
       <Card>
         <h2>Club records</h2>
-        <a className="button secondary" href="/club-records/?memberApp=1">
+        <a className="button secondary" href={clubRecordsHref}>
           Open all existing club records
         </a>
       </Card>

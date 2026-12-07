@@ -1,5 +1,5 @@
 import { trpc } from "@/lib/trpc";
-import { COOKIE_NAME, UNAUTHED_ERR_MSG } from '@shared/const';
+import { COOKIE_NAME, UNAUTHED_ERR_MSG } from "@shared/const";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { httpBatchLink, TRPCClientError } from "@trpc/client";
 import { createRoot } from "react-dom/client";
@@ -8,6 +8,22 @@ import App from "./App";
 import { startLogin } from "./const";
 import "./index.css";
 import "./gym/gym.css";
+import { gymApiUrl, gymFetch } from "./lib/gymFetch";
+import { Capacitor } from "@capacitor/core";
+import { App as NativeApp } from "@capacitor/app";
+import { attendanceAppLink } from "@shared/attendance-app-link";
+
+if (Capacitor.isNativePlatform()) {
+  if (location.pathname === "/club-records/index.html")
+    history.replaceState(null, "", "/club-records/" + location.search);
+  void NativeApp.addListener("appUrlOpen", ({ url }) => {
+    const intent = attendanceAppLink(url, [
+      location.origin,
+      import.meta.env.VITE_API_ORIGIN,
+    ]);
+    if (intent) location.assign("/#/attendance-tap/" + intent.key);
+  });
+}
 
 const queryClient = new QueryClient();
 
@@ -41,7 +57,7 @@ queryClient.getMutationCache().subscribe(event => {
 const trpcClient = trpc.createClient({
   links: [
     httpBatchLink({
-      url: "/api/trpc",
+      url: gymApiUrl,
       transformer: superjson,
       headers() {
         // Preview auto-login fallback: when the browser blocks iframe cookies
@@ -63,12 +79,7 @@ const trpcClient = trpc.createClient({
         }
         return {};
       },
-      fetch(input, init) {
-        return globalThis.fetch(input, {
-          ...(init ?? {}),
-          credentials: "include",
-        });
-      },
+      fetch: gymFetch,
     }),
   ],
 });

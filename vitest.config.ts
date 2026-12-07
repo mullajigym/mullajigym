@@ -18,6 +18,6 @@ export default defineConfig({
     // so the billing suite's global dues generation cannot alter another
     // suite's fictional member while its confirmation snapshot is checked.
     fileParallelism: false,
-    include: ["server/**/*.test.ts", "server/**/*.spec.ts"],
+    include: ["server/**/*.test.ts", "server/**/*.spec.ts", "qa/native-*.test.ts"],
   },
 });

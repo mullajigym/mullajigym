@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.mullajigym.member",
+      "sha256_cert_fingerprints": ["D2:DE:7A:E5:24:A8:8B:35:59:9B:95:7F:0E:D8:67:E6:4D:D3:2C:A5:D3:54:FA:72:F4:EF:10:79:71:0A:F8:74"]
+    }
+  }
+]

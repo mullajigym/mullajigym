@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { Capacitor } from "@capacitor/core";
 import { App as NativeApp } from "@capacitor/app";
-import { api, setCsrf, type State } from "./api.ts";
+import { api, setCsrf, clubRecordsHref, type State } from "./api.ts";
 import { Context } from "./context.tsx";
 import { type Data, type Item, localDay } from "../shared/domain.ts";
 import { Button } from "./components.tsx";
@@ -40,6 +40,7 @@ import {
   TagConfirmation,
 } from "./pages/ClubPages.tsx";
 import { parseNfcPath } from "../shared/gymflow/nfc-link.ts";
+import { attendanceAppLink } from "../../shared/attendance-app-link";
 const nav = [
   { id: "home", label: "Home", icon: House },
   { id: "gym", label: "Train", icon: Dumbbell },
@@ -87,21 +88,12 @@ export default function App() {
     if (!Capacitor.isNativePlatform()) return;
     const open = ({ url }: { url: string }) => {
       try {
-        const u = new URL(url);
-        const allowed = new Set(
-          [
-            location.origin,
-            import.meta.env.VITE_API_ORIGIN,
-            import.meta.env.VITE_APP_ORIGIN,
-          ].filter(Boolean)
-        );
-        const path =
-          u.protocol === "mullajimember:" && u.hostname === "attendance"
-            ? "/attendance" + u.pathname
-            : allowed.has(u.origin)
-              ? u.pathname
-              : "";
-        const intent = parseNfcPath(path);
+        const allowed = [
+          location.origin,
+          import.meta.env.VITE_API_ORIGIN,
+          import.meta.env.VITE_APP_ORIGIN,
+        ].filter(Boolean);
+        const intent = attendanceAppLink(url, allowed);
         if (intent) location.hash = "#/attendance-tap/" + intent.key;
       } catch {
         /* Ignore unrecognised external URLs. */
@@ -139,6 +131,15 @@ export default function App() {
   }, []);
   useEffect(() => {
     if (user) void refresh().catch(() => {});
+  }, [user, refresh]);
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform() || !user) return;
+    const listener = NativeApp.addListener("appStateChange", ({ isActive }) => {
+      if (isActive) void refresh().catch(() => {});
+    });
+    return () => {
+      void listener.then(handle => handle.remove());
+    };
   }, [user, refresh]);
   useEffect(() => {
     if (!user) return;
@@ -241,10 +242,10 @@ export default function App() {
       />
     );
   if (user.role && user.role !== "member") {
-    location.replace("/club-records/?memberApp=1");
+    location.replace(clubRecordsHref);
     return (
       <div className="loading-screen">
-        <p>Opening your club workspace�</p>
+        <p>Opening your club workspace…</p>
       </div>
     );
   }

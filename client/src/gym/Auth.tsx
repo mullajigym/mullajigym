@@ -11,6 +11,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { trpc } from "@/lib/trpc";
 import type { GymAccount } from "@shared/gym";
 import { parseNfcPath } from "@shared/nfc-link";
+import { Capacitor } from "@capacitor/core";
 import "./nfc.css";
 
 const AuthContext = createContext<{
@@ -35,6 +36,10 @@ export function GymGate({ children }: { children: ReactNode }) {
     });
   const logout = trpc.gym.logout.useMutation({
     onSuccess: () => {
+      if (Capacitor.isNativePlatform())
+        void import("../../../member-client/src/memberReminders")
+          .then(m => m.syncMemberNotifications(null))
+          .catch(() => {});
       utils.gym.session.setData(undefined, null);
       clearPersonalQueries();
     },

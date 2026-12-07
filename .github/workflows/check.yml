@@ -20,6 +20,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
       - run: pnpm exec vitest run server/gym/billing.test.ts server/gym/progress.test.ts server/gym/nfc-link.test.ts server/gym/schema-readiness.test.ts server/_core/error-handling.test.ts server/platform.test.ts server/auth.logout.test.ts server/gym/auth-diagnostics.test.ts
+      - run: pnpm exec vitest run qa/native-*.test.ts
       - run: node --test hosting/proxy.test.mjs
       - run: pnpm build
       - run: pnpm build:render

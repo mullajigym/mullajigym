@@ -8,6 +8,10 @@ export type State = {
   events: Fact[];
 };
 export const apiPrefix = "/api/member-app";
+// Capacitor's directory fallback serves the root SPA; select the actual nested HTML.
+export const clubRecordsHref = Capacitor.isNativePlatform()
+  ? "/club-records/index.html?memberApp=1"
+  : "/club-records/?memberApp=1";
 let csrf = "";
 export function setCsrf(value: string) {
   csrf = value;
@@ -26,6 +30,8 @@ export async function api(
     const response = await CapacitorHttp.request({
       url: origin + apiPrefix + path,
       method,
+      connectTimeout: 20_000,
+      readTimeout: 75_000,
       headers: {
         "Content-Type": "application/json",
         Origin: import.meta.env.VITE_APP_ORIGIN || origin,

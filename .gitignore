@@ -103,6 +103,8 @@ temp/
 
 # Database
 .local/
+*.jks
+*.keystore
 *.db
 *.sqlite
 *.sqlite3
