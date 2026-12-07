@@ -130,10 +130,19 @@ export default function App() {
       .finally(() => setChecked(true));
   }, []);
   useEffect(() => {
-    if (user) void refresh().catch(() => {});
+    if (user && (!user.role || user.role === "member"))
+      void refresh().catch(() => {});
   }, [user, refresh]);
   useEffect(() => {
-    if (!Capacitor.isNativePlatform() || !user) return;
+    if (user?.role && user.role !== "member") location.replace(clubRecordsHref);
+  }, [user]);
+  useEffect(() => {
+    if (
+      !Capacitor.isNativePlatform() ||
+      !user ||
+      (user.role && user.role !== "member")
+    )
+      return;
     const listener = NativeApp.addListener("appStateChange", ({ isActive }) => {
       if (isActive) void refresh().catch(() => {});
     });
@@ -242,7 +251,6 @@ export default function App() {
       />
     );
   if (user.role && user.role !== "member") {
-    location.replace(clubRecordsHref);
     return (
       <div className="loading-screen">
         <p>Opening your club workspace…</p>
