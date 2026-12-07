@@ -22,7 +22,7 @@ test("retained staff workspace has an explicit nested SPA fallback", async () =>
   ])
     assert.equal(
       await (await worker.fetch(request(path), { ASSETS: assets })).text(),
-      "/club-records/index.html"
+      "/club-records/"
     );
 });
 test("retired two-tag links keep the original no-action guidance screen", async () => {
@@ -33,7 +33,7 @@ test("retired two-tag links keep the original no-action guidance screen", async 
         { ASSETS: assets }
       )
     ).text(),
-    "/club-records/index.html"
+    "/club-records/"
   );
 });
 test("original and new hashed assets stay independent from SPA HTML", async () => {

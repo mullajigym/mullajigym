@@ -17,7 +17,7 @@ export default {
         );
       if (html && (workspace || retiredTag))
         return env.ASSETS.fetch(
-          new Request(new URL("/club-records/index.html", incoming), request)
+          new Request(new URL("/club-records/", incoming), request)
         );
       const result = await env.ASSETS.fetch(request);
       if (
@@ -29,7 +29,7 @@ export default {
           new Request(
             new URL(
               incoming.pathname.startsWith("/club-records")
-                ? "/club-records/index.html"
+                ? "/club-records/"
                 : "/",
               incoming
             ),
