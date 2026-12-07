@@ -7,6 +7,7 @@ import { istDay } from "../../shared/gym";
 import { router } from "../_core/trpc";
 import { database } from "./auth";
 import { administrator } from "./procedures";
+import { billInput, billInfo, uploadBill } from "./expense-bills";
 import {
   isTestEnvironment,
   isTestRecord,
@@ -58,6 +59,15 @@ export function istMonthRange(month: string) {
 }
 
 export const financeRouter = router({
+  billInfo: administrator
+    .input(z.object({ expenseId: z.number().int().positive() }))
+    .query(({ input }) => billInfo(input.expenseId)),
+  readBill: administrator
+    .input(z.object({ expenseId: z.number().int().positive() }))
+    .query(({ input }) => billInfo(input.expenseId, true)),
+  uploadBill: administrator
+    .input(billInput)
+    .mutation(({ ctx, input }) => uploadBill(ctx.account.id, input)),
   summary: administrator
     .input(z.object({ month: monthInput }))
     .query(async ({ input }) => {

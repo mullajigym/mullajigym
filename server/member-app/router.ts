@@ -8,6 +8,9 @@ import { appOrigin } from "../_core/hosting";
 import { getPool } from "../postgres/db";
 import { MemberStore, fail } from "./store";
 import { memberState } from "./state";
+import { attendanceEvent, saveAttendance } from "./attendance";
+import { expenseBillSchema } from "../gym/expense-bills";
+import { monthlyGoalProgress } from "../../member-client/shared/weight-goal";
 import { csrfFor, safeAccount } from "./identity";
 import { publicQuickAuth, protectedQuickAuth } from "./quick-auth";
 import { profileSchema, types } from "./schemas";
@@ -38,6 +41,7 @@ export async function memberAppRouter() {
     store = new MemberStore(pool),
     origin = appOrigin();
   if (!origin) throw new Error("The member app requires APP_ORIGIN.");
+  await pool.query(expenseBillSchema);
   router.use(json({ limit: "256kb" }));
   const wrap =
     (run: (req: any, res: any) => Promise<any>) =>
@@ -83,7 +87,7 @@ export async function memberAppRouter() {
       res.status(ready ? 200 : 503).json({
         status: ready ? "ok" : "not_ready",
         app: "Mullaji Gym",
-        memberAppVersion: "0.6.0",
+        memberAppVersion: "0.7.0",
       });
     })
   );
@@ -210,8 +214,34 @@ export async function memberAppRouter() {
       const member = await store.transaction(req.account, async tx => {
         const previous = await store.profile(tx, req.account),
           today = localDay(new Date(), "Asia/Kolkata");
+        const latestWeight = (
+          await tx.query(
+            "SELECT kg FROM gym_weights WHERE member_id=$1 AND measured_on<=$2 ORDER BY measured_on DESC,id DESC LIMIT 1",
+            [req.account.memberId, today]
+          )
+        ).rows[0];
+        const retained = Object.fromEntries(
+          [
+            "goalKg",
+            "proteinReminderTimes",
+            "waterPortionMl",
+            "measurementTime",
+            "reminderSetupDone",
+          ]
+            .filter(
+              key => !(key in req.body) && previous.member?.[key] !== undefined
+            )
+            .map(key => [key, previous.member![key]])
+        );
+        const goalKg =
+          "goalKg" in req.body
+            ? input.goalKg
+            : (previous.member?.goalKg ?? null);
+        const sameGoal = previous.member?.goalKg === goalKg;
         const value = {
           ...input,
+          ...retained,
+          goalKg,
           ...(input.trainingPlan
             ? {
                 days: splitDays[input.trainingPlan],
@@ -219,6 +249,16 @@ export async function memberAppRouter() {
               }
             : {}),
           startedOn: previous.member?.startedOn || today,
+          goalBaselineKg: sameGoal
+            ? previous.member?.goalBaselineKg ||
+              previous.member?.initialKg ||
+              input.initialKg
+            : Number(latestWeight?.kg || input.initialKg),
+          goalStartedOn: sameGoal
+            ? previous.member?.goalStartedOn ||
+              previous.member?.startedOn ||
+              today
+            : today,
         };
         await tx.query(
           "UPDATE gym_member_app_profiles SET plan=$1::jsonb,updated_at=now() WHERE account_id=$2",
@@ -463,6 +503,18 @@ export async function memberAppRouter() {
     })
   );
   router.post(
+    "/club/attendance/events",
+    wrap(async (req, res) => {
+      res.json(
+        await saveAttendance(
+          store,
+          req.account,
+          attendanceEvent.parse(req.body)
+        )
+      );
+    })
+  );
+  router.post(
     "/club/nfc/prepare",
     wrap(async (req, res) => {
       const input = z
@@ -541,6 +593,15 @@ export async function memberAppRouter() {
           trainingDays: training.find(r => r.member_id === p.member_id)?.n || 0,
           bodyBadge: p.plan.bodyBadgeOptIn
             ? monthlyBodyBadge(
+                p.plan,
+                bodies
+                  .filter(b => b.account_id === p.account_id)
+                  .map(b => ({ type: "weight", data: b.data }) as any),
+                month
+              )
+            : null,
+          goalProgress: p.plan.bodyBadgeOptIn
+            ? monthlyGoalProgress(
                 p.plan,
                 bodies
                   .filter(b => b.account_id === p.account_id)

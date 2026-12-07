@@ -97,6 +97,18 @@ export async function memberState(
   });
   const { profile, member, own, linked } = local;
   const legacy = await gym.profile({});
+  const captured = (
+    await store.pool.query(
+      "SELECT result FROM gym_nfc_confirmations WHERE account_id=$1 AND consumed_at IS NOT NULL AND result LIKE '%\"captureVersion\":1%' ORDER BY consumed_at DESC",
+      [account.id]
+    )
+  ).rows.map(row => JSON.parse(row.result));
+  const club = clubFromLegacy(legacy);
+  club.visits = club.visits.map((visit: any) => ({
+    ...visit,
+    source:
+      captured.find(row => row.visit.id === visit.id)?.source || visit.source,
+  }));
   const linkedIds = new Set(linked.map(l => l.workout_id));
   const history = legacy.workouts
     .filter((w: any) => !linkedIds.has(w.id))
@@ -133,7 +145,7 @@ export async function memberState(
   return {
     profile,
     member,
-    club: clubFromLegacy(legacy),
+    club,
     items,
     events: sourceEvents(own.filter(i => !i.data.sourceInactive)),
   };

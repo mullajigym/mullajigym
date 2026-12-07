@@ -12,6 +12,12 @@ export const memberSchema = z
       .default("LIGHT"),
     initialKg: z.number().min(30).max(300),
     initialCm: z.number().min(120).max(230),
+    goalKg: z.number().min(30).max(300).nullable().default(null),
+    goalBaselineKg: z.number().min(30).max(300).optional(),
+    goalStartedOn: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .optional(),
     proteinGrams: z.number().min(30).max(300).nullable().default(null),
     calories: z.number().int().min(1200).max(6000).nullable().default(null),
     waterMl: z.number().int().min(1000).max(6000).nullable().default(null),
@@ -20,6 +26,14 @@ export const memberSchema = z
     reminderStart: clock.default("08:00"),
     reminderEnd: clock.default("21:00"),
     trainingTime: clock.default("18:00"),
+    proteinReminderTimes: z
+      .array(clock)
+      .min(1)
+      .max(5)
+      .default(["09:00", "13:00", "19:00"]),
+    waterPortionMl: z.number().int().min(100).max(750).default(250),
+    measurementTime: clock.default("09:00"),
+    reminderSetupDone: z.boolean().default(false),
     tipsDismissed: z.boolean().default(false),
     trainingPlan: z.enum(["FULL1", "FULL2", "SPLIT3", "SPLIT6"]).optional(),
     leaderboardOptIn: z.boolean().default(false),
