@@ -109,6 +109,11 @@ export async function closeDb() {
   db = undefined;
   pool = undefined;
 }
+export async function getPool() {
+  await getDb();
+  if (!pool) throw new Error("The PostgreSQL connection is unavailable.");
+  return pool;
+}
 export async function upsertUser(user: S.InsertUser) {
   if (!user.openId) throw new Error("User openId is required.");
   await getDb();

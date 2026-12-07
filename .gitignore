@@ -123,3 +123,8 @@ client/public/__manus__/version.json
 *.tar.gz
 scripts/connect-shell.py
 client/public/__manus__/
+
+# Local member-app verification artifacts and credentials
+.playwright-cli/
+qa-results/
+.local/

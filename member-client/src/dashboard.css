@@ -1,0 +1,33 @@
+.dashboard-clock{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:-8px 0 20px;color:#5d6c52;font-size:.8125rem}
+.dashboard-clock>span{display:flex;align-items:center;gap:8px;min-width:0;max-width:100%}
+.dashboard-clock svg{flex-shrink:0}.dashboard-clock time{overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.dashboard-hero{background:linear-gradient(90deg,rgba(20,28,19,.96),rgba(20,28,19,.62)),url('/assets/brand/mullaji-login-background-v2.png') center 53%/cover no-repeat;grid-template-columns:1fr 80px;padding:28px;gap:20px}
+.dashboard-hero-mark{display:flex;justify-content:flex-end;align-items:flex-start}.dashboard-hero-mark img{width:68px;height:68px;border:1px solid #7d9163;border-radius:16px}
+.dashboard-hero .member-goal-tag{display:flex;width:max-content;max-width:100%;margin-top:18px;line-height:1.5}
+.dashboard-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8.5rem),1fr));gap:14px;margin:20px 0}
+.dashboard-kpis .dashboard-kpi{padding:16px;margin:0;display:flex;flex-direction:column;min-width:0}
+.dashboard-kpi-label{display:flex;align-items:center;gap:7px;flex-wrap:wrap;color:#526543;font-size:.8125rem;font-weight:600}
+.dashboard-kpi-label svg{flex-shrink:0}.dashboard-kpi-number{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px;font-family:'Barlow Condensed',Impact,sans-serif;font-size:2rem;line-height:1.1;font-weight:600;margin:18px 0 5px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.dashboard-kpi-number small{font-family:'Inter Variable',Inter,sans-serif;font-size:.6875rem;font-weight:400;color:#647158}
+.dashboard-kpi-target{font-size:.6875rem;color:#647158;margin:2px 0 12px}.dashboard-remaining{font-size:.75rem;color:#536347;line-height:1.7;margin:10px 0 12px}
+.dashboard-kpis progress{width:100%;height:6px;border:0;border-radius:3px;overflow:hidden;accent-color:#6d902d;background:#e5ebdc}
+.dashboard-kpis progress::-webkit-progress-bar{background:#e5ebdc}.dashboard-kpis progress::-webkit-progress-value{background:#6d902d}.dashboard-kpis progress::-moz-progress-bar{background:#6d902d}
+.dashboard-kpi .text-button{margin-top:auto;font-size:.75rem;max-width:100%}.dashboard-quick-water{min-height:44px;text-align:left;padding:0}
+.dashboard-charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr));gap:18px;margin-bottom:22px}
+.dashboard-charts .dashboard-chart{margin:0;padding:20px;min-width:0}.dashboard-chart h2{font-size:1.125rem}.dashboard-chart-period{font-size:.75rem}
+.dashboard-bars{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:22px 0 18px}
+.dashboard-bars button{border:0;border-radius:5px;background:transparent;display:flex;flex-direction:column;gap:10px;padding:3px 0;color:#556849;font-size:.75rem;min-width:0;max-width:100%}
+.dashboard-bars button:focus-visible{outline:2px solid #506c2a;outline-offset:2px}.dashboard-bars button.selected{color:#263d18;font-weight:700}
+.dashboard-bar-track{height:9rem;min-height:100px;display:flex;align-items:flex-end;justify-content:center;width:100%;border-bottom:1px solid #a9b99a}
+.dashboard-bar{display:block;width:70%;max-width:30px;border-radius:5px 5px 0 0;background:#718f39;border:1px solid #4e6a29;min-height:2px}.dashboard-bar.is-zero{display:none;min-height:0;padding:0;border:0}.dashboard-bars button.selected .dashboard-bar{background:#c5ee53}
+.dashboard-selected-day{display:flex;flex-direction:column;gap:5px;font-size:.8125rem;background:#f0f5e8;border:1px solid #d9e4c9;border-radius:8px;padding:12px}.dashboard-selected-day small{font-size:.6875rem;color:#617451}
+.dashboard-data{font-size:.75rem;margin:12px 0}.dashboard-data summary{cursor:pointer;padding:8px 0}.dashboard-data dl{margin:0}.dashboard-data dl>div{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid #e2e8db}.dashboard-data dd{margin:0}
+.dashboard-tabs{display:flex;gap:7px;flex-wrap:wrap;margin:16px 0 20px}.dashboard-tabs button{background:#f2f5eb;border:1px solid #d5dec9;border-radius:6px;padding:10px 12px;font-size:.75rem;color:#526b38;max-width:100%;white-space:normal;overflow-wrap:anywhere;min-height:44px}
+.dashboard-tabs button[aria-selected=true]{background:#202b1d;border-color:#202b1d;color:#e4f1d5}.dashboard-tabs button:focus-visible{outline:2px solid #5a762d;outline-offset:2px}
+.dashboard-nutrition-layout{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:20px;align-items:center;min-width:0}
+.dashboard-donut{position:relative;width:min(100%,10rem);aspect-ratio:1;margin:auto}.dashboard-donut svg{display:block;width:100%;height:100%}.dashboard-donut-center{position:absolute;inset:25%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;line-height:1.2}
+.dashboard-donut-center strong{font-family:'Barlow Condensed',Impact,sans-serif;font-size:1.75rem;font-weight:600;max-width:100%;overflow-wrap:anywhere}.dashboard-donut-center span{font-size:.625rem;color:#617451;margin-top:6px;max-width:100%}
+.dashboard-legend{font-size:.8125rem;margin:0}.dashboard-legend>div{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:11px 0;border-bottom:1px solid #e0e7d8}.dashboard-legend dt{display:flex;align-items:center;gap:7px;min-width:0}.dashboard-legend dd{margin:0;font-weight:600}.dashboard-legend i{display:inline-block;width:10px;height:10px;border:1px solid #748661;border-radius:50%;flex-shrink:0}
+.dashboard-tips summary{cursor:pointer;font-size:.8125rem;font-weight:600;color:#425c2c;padding:8px 0}.dashboard-tips ol{margin-bottom:0}
+@media(max-width:600px){.dashboard-hero{grid-template-columns:1fr;padding:24px}.dashboard-hero-mark{display:none}.dashboard-charts .dashboard-chart{padding:16px}.dashboard-clock{font-size:.75rem}.dashboard-kpis{gap:12px}}
+@media(prefers-reduced-motion:reduce){.dashboard-bars *{transition:none}}

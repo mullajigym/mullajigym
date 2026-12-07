@@ -13,6 +13,8 @@ import { getDb } from "../db";
 import { createHealthHandler } from "./health";
 import { attachRequestId, logServerFailure } from "./errorHandling";
 
+import { memberAppRouter } from "../member-app/router";
+
 async function startServer() {
   const app = express();
   const server = createServer(app);
@@ -20,6 +22,8 @@ async function startServer() {
   app.use(attachRequestId);
   appOrigin(); // Fail on an invalid configured public origin before accepting traffic.
   if (process.env.TRUST_PROXY === "1") app.set("trust proxy", 1);
+  if (process.env.MEMBER_APP_ENABLED === "1")
+    app.use("/api/member-app", await memberAppRouter());
   // Configure body parser with larger size limit for file uploads
   app.use(express.json({ limit: "50mb" }));
   app.use(express.urlencoded({ limit: "50mb", extended: true }));

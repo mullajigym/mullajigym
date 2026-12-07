@@ -1,2 +1,27 @@
 import { defineConfig } from "drizzle-kit";
-export default defineConfig({schema:"./drizzle/schema.postgres.ts",out:"./drizzle/postgres",dialect:"postgresql"});
+export default defineConfig({
+  schema: "./drizzle/schema.postgres.ts",
+  out: "./drizzle/postgres",
+  dialect: "postgresql",
+  tablesFilter: [
+    "users",
+    "gym_accounts",
+    "gym_action_previews",
+    "gym_allocations",
+    "gym_attendance_tags",
+    "gym_charges",
+    "gym_expenses",
+    "gym_management_audit",
+    "gym_member_archives",
+    "gym_members",
+    "gym_nfc_confirmations",
+    "gym_payments",
+    "gym_sessions",
+    "gym_settings",
+    "gym_test_records",
+    "gym_visit_corrections",
+    "gym_visits",
+    "gym_weights",
+    "gym_workouts",
+  ],
+});

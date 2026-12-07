@@ -17,15 +17,22 @@
     "build:static": "vite build",
     "build:render": "node scripts/build-server.mjs --postgres",
     "start:render": "node dist/postgres/index.js",
-    "build:pages": "vite build && node scripts/prepare-pages.mjs",
+    "build:pages": "node scripts/build-member-pages.mjs",
     "db:migrate:postgres": "node --import tsx scripts/migrate-postgres.ts",
     "db:bootstrap:postgres": "node --import tsx scripts/bootstrap-postgres.ts",
     "db:check:postgres": "node dist/postgres/check-database.js",
-    "verify:fresh:postgres": "node scripts/verify-fresh-postgres.mjs"
+    "verify:fresh:postgres": "node scripts/verify-fresh-postgres.mjs",
+    "check:member": "tsc --project member-client/tsconfig.json --noEmit"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1164.0",
     "@aws-sdk/s3-request-presigner": "^3.1164.0",
+    "@capacitor/app": "8.1.2",
+    "@capacitor/core": "8.6.3",
+    "@capacitor/local-notifications": "8.3.1",
+    "@capgo/capacitor-native-biometric": "8.9.3",
+    "@fontsource-variable/inter": "5.3.0",
+    "@fontsource/barlow-condensed": "5.3.0",
     "@hookform/resolvers": "^5.2.2",
     "@radix-ui/react-accordion": "^1.2.12",
     "@radix-ui/react-alert-dialog": "^1.1.15",
@@ -53,6 +60,8 @@
     "@radix-ui/react-toggle": "^1.1.10",
     "@radix-ui/react-toggle-group": "^1.1.11",
     "@radix-ui/react-tooltip": "^1.2.8",
+    "@simplewebauthn/browser": "14.0.0",
+    "@simplewebauthn/server": "14.1.0",
     "@tanstack/react-query": "^5.90.2",
     "@trpc/client": "^11.25.2",
     "@trpc/react-query": "^11.25.2",
@@ -116,6 +125,14 @@
     "vitest": "^2.1.4"
   },
   "packageManager": "pnpm@10.18.0",
+  "pnpm": {
+    "overrides": {
+      "dompurify": "3.5.0",
+      "mdast-util-to-hast": "13.2.1",
+      "uuid@11": "11.1.1",
+      "katex": "0.18.2"
+    }
+  },
   "engines": {
     "node": ">=22 <25"
   }

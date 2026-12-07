@@ -3,13 +3,39 @@ export default {
   async fetch(request, env) {
     const incoming = new URL(request.url);
     if (!incoming.pathname.startsWith("/api/")) {
+      const html =
+        request.method === "GET" &&
+        request.headers.get("accept")?.includes("text/html");
+      // Pages may supply the root SPA as a 200 fallback. Select the retained
+      // workspace explicitly instead of relying on a 404 for nested URLs.
+      const workspace =
+        incoming.pathname === "/club-records" ||
+        incoming.pathname.startsWith("/club-records/");
+      const retiredTag =
+        /^\/attendance\/tap\/(check-in|check-out)\/[a-f0-9]{64}$/.test(
+          incoming.pathname
+        );
+      if (html && (workspace || retiredTag))
+        return env.ASSETS.fetch(
+          new Request(new URL("/club-records/index.html", incoming), request)
+        );
       const result = await env.ASSETS.fetch(request);
       if (
         result.status === 404 &&
         request.method === "GET" &&
         request.headers.get("accept")?.includes("text/html")
       )
-        return env.ASSETS.fetch(new Request(new URL("/", incoming), request));
+        return env.ASSETS.fetch(
+          new Request(
+            new URL(
+              incoming.pathname.startsWith("/club-records")
+                ? "/club-records/index.html"
+                : "/",
+              incoming
+            ),
+            request
+          )
+        );
       return result;
     }
     let api;

@@ -1,0 +1,3 @@
+import{createContext,useContext}from'react';import type{State}from'./api.ts';import type{Data,Item}from'../shared/domain.ts';
+export type AppContext={state:State;busy:boolean;today:string;route:string;catalog:{exercises:Data[];recipes:Data};refresh:()=>Promise<void>;create:(type:string,data:Data)=>Promise<void>;update:(item:Item,data:Data)=>Promise<void>;remove:(id:string)=>Promise<void>;act:(id:string,action:string)=>Promise<void>;profile:(data:Data)=>Promise<void>;notify:(message:string)=>void;logout:()=>Promise<void>};
+export const Context=createContext<AppContext>(null!);export const useApp=()=>useContext(Context);

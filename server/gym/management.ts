@@ -7,6 +7,7 @@ import { istDay, personalRecords, weekStart } from "../../shared/gym";
 import { router } from "../_core/trpc";
 import { database, hashPassword, newToken, tokenHash } from "./auth";
 import { administrator } from "./procedures";
+import { memberAppGraph } from "../member-app/management";
 import {
   isTestEnvironment,
   isTestRecord,
@@ -254,6 +255,7 @@ async function memberGraph(tx: any, memberId: number, lock = false) {
     classifications,
     foreignLinks,
     accountReferences,
+    memberApp: await memberAppGraph(tx, memberId),
   };
 }
 type Graph = Awaited<ReturnType<typeof memberGraph>>;
@@ -272,6 +274,7 @@ function counts(graph: Graph): Record<string, number> {
     weights: graph.weights.length,
     workouts: graph.workouts.length,
     prs: personalRecords(graph.workouts).length,
+    ...graph.memberApp.counts,
   };
 }
 function graphBlock(graph: Graph) {

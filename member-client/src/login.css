@@ -1,0 +1,47 @@
+/* Mullaji Gym: the photograph fills the screen; the form has no card surface. */
+.mullaji-login{position:relative;isolation:isolate;display:flex;min-height:100svh;width:100%;padding:0;margin:0;background:#141a13;color:#f2f5ec}
+.mullaji-login .auth-art{display:block;position:fixed;inset:0;width:100%;height:100%;min-height:100svh;padding:0;margin:0;border-radius:0;overflow:hidden;background:#141a13;z-index:0;pointer-events:none}
+.mullaji-login .auth-art:after{display:none}
+.auth-poster{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 46%}
+.mullaji-login:before{content:'';position:fixed;inset:0;z-index:1;pointer-events:none;background:linear-gradient(90deg,rgba(10,17,10,.18),rgba(10,17,10,.5) 45%,rgba(10,17,10,.88))}
+.mullaji-login .auth-panel{position:relative;z-index:2;display:flex;justify-content:flex-end;align-items:center;width:100%;max-width:none;min-height:100svh;padding:40px clamp(32px,7vw,110px);margin:0;background:transparent;border:0;border-radius:0;box-shadow:none;min-width:0;color:#f2f5ec}
+.auth-form-wrap{width:100%;max-width:390px;min-width:0;background:transparent}
+.auth-wordmark{display:inline-flex;align-items:center;gap:12px;color:#f4f6ef;font-family:'Barlow Condensed',Impact,sans-serif;font-size:1.625rem;font-weight:700;line-height:1.1;margin-bottom:38px}
+.auth-wordmark svg{color:#c5ee53;flex-shrink:0}
+.auth-wordmark small{display:block;font-family:'Inter Variable',Inter,sans-serif;font-size:.5rem;font-weight:600;letter-spacing:.2em;margin-top:7px;color:#c7d6b6}
+.auth-heading{margin-bottom:28px}
+.auth-heading .eyebrow{color:#c5ee53;font-size:.625rem;letter-spacing:.17em;margin-bottom:12px}
+.auth-heading h1{font-size:1.5rem;line-height:1.15;letter-spacing:0;margin:0 0 12px;color:#f4f6ef}
+.auth-heading p{font-size:.875rem;margin:0}
+.mullaji-login .muted{color:#d0dbc3}
+.mullaji-login form{margin:0}
+.mullaji-login label{font-size:.8125rem;gap:8px;margin-bottom:18px;color:#eef3e7}
+.mullaji-login input{min-height:48px;font-size:.875rem;border:1px solid #718162;border-radius:8px;background:rgba(12,22,12,.68);color:#f4f6ef;padding:12px 14px}
+.mullaji-login input::placeholder{color:#bac9aa}
+.mullaji-login input:focus{outline:2px solid #c5ee53;outline-offset:2px}
+.auth-password{display:block;position:relative;min-width:0}
+.auth-password-field{margin-bottom:18px}
+.mullaji-login .auth-password-field>label{margin-bottom:8px}
+.auth-password input{width:100%;padding-right:50px}
+.auth-password .icon-button{position:absolute;right:2px;top:2px;min-width:44px;min-height:44px;color:#d3e2c2;background:transparent;border:0}
+.mullaji-login .button{min-height:48px;font-size:.875rem;border-radius:8px}
+.mullaji-login form>.button{margin-top:8px;background:#c5ee53;border-color:#c5ee53;color:#202420;font-weight:650}
+.mullaji-login .button.secondary{background:rgba(12,22,12,.45);border-color:#8b9f76;color:#edf4e4}
+.auth-divider{display:flex;align-items:center;gap:14px;margin:20px 0;color:#c4d2b7;font-size:.75rem}
+.auth-divider:before,.auth-divider:after{content:'';flex:1;height:1px;background:#617154}
+.auth-access-help{font-size:.75rem;color:#d0ddc3;margin:22px 0}
+.auth-privacy{display:flex;align-items:center;gap:8px;font-size:.6875rem;color:#c5d4b8;border-top:1px solid #56654a;padding-top:22px;line-height:1.6}
+.auth-privacy svg{flex-shrink:0}
+.auth-preview-note{margin-top:22px;padding:14px 0;border-top:1px solid #56654a;background:transparent;line-height:1.6}
+.auth-preview-note span{display:block;font-size:.5625rem;letter-spacing:.12em;font-weight:650;color:#c5ee53}
+.auth-preview-note small{display:block;font-size:.6875rem;color:#c9d8bb;margin-top:4px}
+.auth-attendance-intent{padding:12px 14px;background:rgba(25,44,16,.72);border-left:3px solid #c5ee53;border-radius:5px;color:#edf4e4;font-size:.8125rem}
+@media(max-width:780px){
+ .mullaji-login:before{background:rgba(8,16,8,.62)}
+ .mullaji-login .auth-panel{justify-content:center;padding:28px 24px 32px}
+ .auth-form-wrap{max-width:430px}
+ .auth-wordmark{margin-bottom:28px;font-size:1.5rem}
+ .auth-heading{margin-bottom:24px}
+ .club-shell .bottom-nav{display:flex}.club-shell .bottom-nav>a{flex:1;min-width:0}
+}
+@media(prefers-reduced-motion:reduce){.mullaji-login *{scroll-behavior:auto}}
