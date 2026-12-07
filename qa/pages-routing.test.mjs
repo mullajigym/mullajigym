@@ -7,6 +7,15 @@ const assets = {
 };
 const request = (path, accept = "text/html") =>
   new Request("https://mullajigym.pages.dev" + path, { headers: { accept } });
+
+test('club HTML does not inherit a canonical index.html redirect',async()=>{
+ const canonicalAssets={fetch:async req=>new URL(req.url).pathname.endsWith('/index.html')?Response.redirect('https://mullajigym.pages.dev/club-records/',301):new Response('retained club workspace')};
+ const result=await worker.fetch(request('/club-records/?memberApp=1'),{ASSETS:canonicalAssets});
+ assert.equal(result.status,200);assert.equal(await result.text(),'retained club workspace');
+});
+test('HTML responses cannot keep an obsolete login or redirect in the browser cache',async()=>{
+ for(const path of ['/','/club-records/'])assert.equal((await worker.fetch(request(path),{ASSETS:assets})).headers.get('Cache-Control'),'no-store');
+});
 test("root member frontend and existing one-tag attendance links retain their URLs", async () => {
   for (const path of ["/", "/attendance/tap/" + "a".repeat(64)])
     assert.equal(

@@ -124,7 +124,7 @@ async page => {
   await page
     .getByRole("link", { name: "Open all existing club records", exact: true })
     .click();
-  await page.waitForURL("**/club-records/");
+  await page.waitForURL(/\/club-records\/(?:\?.*)?$/);
   await page.getByRole("button", { name: "Open menu", exact: true }).click();
   await page
     .getByRole("button", { name: "My workouts", exact: true })
@@ -224,7 +224,7 @@ async page => {
       .getByLabel("Password", { exact: true })
       .fill("Fictional-Mullaji!2026");
     await staff.getByRole("button", { name: "Sign in", exact: true }).click();
-    await staff.waitForURL("**/club-records/");
+    await staff.waitForURL(/\/club-records\/(?:\?.*)?$/);
     await staff.getByRole("button", { name: "Open menu", exact: true }).click();
     await staff.getByRole("navigation", { name: "Main navigation", exact: true }).getByRole("button", { name: expected, exact: true }).waitFor();
     if (

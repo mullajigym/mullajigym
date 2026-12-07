@@ -241,7 +241,7 @@ export default function App() {
       />
     );
   if (user.role && user.role !== "member") {
-    location.replace("/club-records/");
+    location.replace("/club-records/?memberApp=1");
     return (
       <div className="loading-screen">
         <p>Opening your club workspace�</p>

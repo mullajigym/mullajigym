@@ -568,7 +568,7 @@ export function ClubHub() {
       )}
       <Card>
         <h2>Club records</h2>
-        <a className="button secondary" href="/club-records/">
+        <a className="button secondary" href="/club-records/?memberApp=1">
           Open all existing club records
         </a>
       </Card>

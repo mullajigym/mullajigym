@@ -606,7 +606,7 @@ function WorkoutSession({
               <div className="actions">
                 <Button onClick={onProgress}>View My Progress</Button>
                 {item.data.sourceReadOnly ? (
-                  <a className="button secondary" href="/club-records/">
+                  <a className="button secondary" href="/club-records/?memberApp=1">
                     Review original club record
                   </a>
                 ) : (

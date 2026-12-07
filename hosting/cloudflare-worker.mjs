@@ -1,4 +1,9 @@
 // Cloudflare Pages advanced-mode worker. No database secrets belong here.
+function uncachedHtml(response) {
+  const output = new Response(response.body, response);
+  output.headers.set("Cache-Control", "no-store");
+  return output;
+}
 export default {
   async fetch(request, env) {
     const incoming = new URL(request.url);
@@ -16,16 +21,16 @@ export default {
           incoming.pathname
         );
       if (html && (workspace || retiredTag))
-        return env.ASSETS.fetch(
+        return uncachedHtml(await env.ASSETS.fetch(
           new Request(new URL("/club-records/", incoming), request)
-        );
+        ));
       const result = await env.ASSETS.fetch(request);
       if (
         result.status === 404 &&
         request.method === "GET" &&
         request.headers.get("accept")?.includes("text/html")
       )
-        return env.ASSETS.fetch(
+        return uncachedHtml(await env.ASSETS.fetch(
           new Request(
             new URL(
               incoming.pathname.startsWith("/club-records")
@@ -35,8 +40,8 @@ export default {
             ),
             request
           )
-        );
-      return result;
+        ));
+      return html ? uncachedHtml(result) : result;
     }
     let api;
     try {
