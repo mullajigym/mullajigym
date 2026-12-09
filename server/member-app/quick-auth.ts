@@ -96,8 +96,11 @@ export function publicQuickAuth(
   router.post(
     "/auth/device",
     wrap(async (req, res) => {
-      const { token } = z
-        .object({ token: z.string().min(40).max(150) })
+      const { token, stagedRotation } = z
+        .object({
+          token: z.string().min(40).max(150),
+          stagedRotation: z.literal(true).optional(),
+        })
         .strict()
         .parse(req.body);
       const client = await pool.connect();
@@ -110,14 +113,27 @@ export function publicQuickAuth(
           )
         ).rows[0];
         if (!old) fail("Device sign-in expired. Use your password.", 401);
-        const account = await availableAccount(client, old.account_id, true);
+        const account = await availableAccount(
+          client,
+          old.account_id,
+          true,
+          true
+        );
         if (old.password_stamp !== passwordStamp(account))
           fail("Credentials changed. Use your password.", 401);
         const next = randomBytes(32).toString("base64url");
-        await client.query(
-          "DELETE FROM gym_member_app_devices WHERE token_hash=$1",
-          [digest(token)]
-        );
+        if (stagedRotation) {
+          // Permit retry after a lost response or failed vault write; acknowledgement revokes it immediately.
+          await client.query(
+            "UPDATE gym_member_app_devices SET expires_at=LEAST(expires_at,now()+interval '3 minutes') WHERE token_hash=$1",
+            [digest(token)]
+          );
+        } else {
+          await client.query(
+            "DELETE FROM gym_member_app_devices WHERE token_hash=$1",
+            [digest(token)]
+          );
+        }
         await client.query(
           "INSERT INTO gym_member_app_devices(token_hash,account_id,password_stamp,expires_at) VALUES($1,$2,$3,$4)",
           [
@@ -127,7 +143,7 @@ export function publicQuickAuth(
             new Date(Date.now() + 30 * 86400000),
           ]
         );
-        const value = await issueSession(client, account, req, res);
+        const value = await issueSession(client, account, req, res, true);
         await client.query("COMMIT");
         res.json({ ...value, deviceToken: next });
       } catch (e) {
@@ -149,7 +165,7 @@ export function protectedQuickAuth(
   router.get(
     "/security",
     wrap(async (req, res) => {
-      const account = await availableAccount(pool, req.account.id),
+      const account = await availableAccount(pool, req.account.id, false, true),
         stamp = passwordStamp(account);
       const passkeys = await pool.query(
         "SELECT COUNT(*)::integer n FROM gym_member_app_passkeys WHERE account_id=$1 AND password_stamp=$2",
@@ -232,18 +248,24 @@ export function protectedQuickAuth(
     "/security/device",
     wrap(async (req, res) => {
       const token = randomBytes(32).toString("base64url");
-      await credentialTransaction(pool, req, async (client, account) => {
-        await client.query(
-          "INSERT INTO gym_member_app_devices(token_hash,account_id,password_stamp,expires_at) VALUES($1,$2,$3,$4)",
-          [
-            digest(token),
-            account.id,
-            passwordStamp(account),
-            new Date(Date.now() + 30 * 86400000),
-          ]
-        );
-      });
-      res.json({ token });
+      const accountId = await credentialTransaction(
+        pool,
+        req,
+        async (client, account) => {
+          await client.query(
+            "INSERT INTO gym_member_app_devices(token_hash,account_id,password_stamp,expires_at) VALUES($1,$2,$3,$4)",
+            [
+              digest(token),
+              account.id,
+              passwordStamp(account),
+              new Date(Date.now() + 30 * 86400000),
+            ]
+          );
+          return String(account.id);
+        },
+        true
+      );
+      res.json({ token, accountId });
     })
   );
   router.post(

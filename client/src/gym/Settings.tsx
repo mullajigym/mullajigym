@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
-import { Empty, ErrorBox, fail, Intro, Loading, useRefresh } from "./common";
+import { ErrorBox, fail, Intro, Loading, useRefresh } from "./common";
 import { useGymAccount } from "./Auth";
 import { NfcTagsSettings } from "./NfcTagsSettings";
+import { AccountLinks } from "./AccountLinks";
 
 export function Settings() {
   const data = trpc.gym.settings.useQuery();
@@ -29,6 +30,7 @@ export function Settings() {
         config={data.data!}
       />
       <NfcTagsSettings />
+      <AccountLinks />
       <PasswordForm />
     </>
   );

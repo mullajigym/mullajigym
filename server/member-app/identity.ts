@@ -10,6 +10,8 @@ import {
   sessionToken,
 } from "../gym/auth";
 import { digest, fail } from "./store";
+import { sessionDuration } from "../../shared/session-policy";
+import { accountLink, accountCapabilities } from "../gym/account-links";
 export const csrfFor = (token: string) =>
   digest("mullaji-member-csrf:" + token);
 export const passwordStamp = (account: any) => digest(account.password_hash);
@@ -18,11 +20,13 @@ export const safeAccount = (account: any) => ({
   username: account.login,
   displayName: account.name,
   role: account.role,
+  hasMemberProfile: account.role === "member" || !!account.hasMemberProfile,
 });
 export async function availableAccount(
   db: Pool | PoolClient,
   id: number,
-  lock = false
+  lock = false,
+  allowStaff = false
 ) {
   const row = (
     await db.query(
@@ -31,19 +35,33 @@ export async function availableAccount(
       [id]
     )
   ).rows[0];
-  if (!row || row.role !== "member" || !row.member_id)
-    fail("This member account is unavailable.", 401);
+  if (
+    !row ||
+    !(
+      (row.role === "member" && row.member_id) ||
+      (allowStaff && ["admin", "frontdesk"].includes(row.role))
+    )
+  )
+    fail("This account is unavailable.", 401);
+  if ((await accountLink(id))?.member_account_id === id)
+    fail("Use your linked staff login for this membership.", 401);
   return row;
 }
 export async function credentialTransaction<T>(
   pool: Pool,
   req: any,
-  run: (client: PoolClient, account: any) => Promise<T>
+  run: (client: PoolClient, account: any) => Promise<T>,
+  allowStaff = false
 ) {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
-    const account = await availableAccount(client, req.account.id, true);
+    const account = await availableAccount(
+      client,
+      req.account.id,
+      true,
+      allowStaff
+    );
     const token = sessionToken(req);
     if (
       !token ||
@@ -69,7 +87,8 @@ export async function issueSession(
   db: Pool | PoolClient,
   account: any,
   req: Request,
-  res: Response
+  res: Response,
+  rememberDevice = false
 ) {
   const previous = sessionToken(req);
   if (previous)
@@ -79,13 +98,20 @@ export async function issueSession(
   const token = newToken();
   await db.query(
     "INSERT INTO gym_sessions(token_hash,account_id,expires_at) VALUES($1,$2,$3)",
-    [tokenHash(token), account.id, new Date(Date.now() + 12 * 60 * 60000)]
+    [
+      tokenHash(token),
+      account.id,
+      new Date(Date.now() + sessionDuration(rememberDevice, account.role)),
+    ]
   );
   res.cookie(SESSION_COOKIE, token, {
     ...cookieOptions(req),
-    maxAge: 12 * 60 * 60000,
+    maxAge: sessionDuration(rememberDevice, account.role),
   });
-  return { user: safeAccount(account), csrf: csrfFor(token) };
+  return {
+    user: safeAccount(await accountCapabilities(account)),
+    csrf: csrfFor(token),
+  };
 }
 const challengeName = "mullaji_member_challenge";
 export async function saveChallenge(

@@ -186,6 +186,11 @@ export default function HomePage() {
           <ChevronDown size={14} />
         </div>
         <div className="gf-side-label">WORKSPACE</div>
+        {account.role !== "member" && account.hasMemberProfile && (
+          <a className="gx-btn gx-btn-light" href="/#/home">
+            My member dashboard
+          </a>
+        )}
         <nav className="gf-nav" aria-label="Main navigation">
           {navigation.map(({ label, icon: Icon }) => (
             <button

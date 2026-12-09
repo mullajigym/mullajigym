@@ -20,7 +20,13 @@ import { Context } from "./context.tsx";
 import { type Data, type Item, localDay } from "../shared/domain.ts";
 import { Button } from "./components.tsx";
 import FloatingPartner from "./FloatingPartner.tsx";
-import { quickSignIn } from "./quickAuth.ts";
+import {
+  quickSignIn,
+  restoreSignIn,
+  passwordSignIn,
+  markSignedOut,
+} from "./quickAuth.ts";
+import NativeSignInSetup from "./NativeSignInSetup";
 import {
   useMemberReminders,
   syncMemberNotifications,
@@ -64,6 +70,8 @@ function initialRoute() {
   return intent ? "attendance-tap/" + intent.key : "home";
 }
 export default function App() {
+  const [offerQuickSetup, setOfferQuickSetup] = useState(false);
+  const finishQuickSetup = useCallback(() => setOfferQuickSetup(false), []);
   const [offlineAttendance, setOfflineAttendance] =
     useState<AttendanceCache | null>(null);
   const [user, setUser] = useState<Data | null>(null),
@@ -146,11 +154,13 @@ export default function App() {
   useEffect(() => {
     if ("serviceWorker" in navigator)
       void navigator.serviceWorker.register("/sw.js").catch(() => {});
-    void api("/auth/me")
+    void restoreSignIn()
       .then(data => {
-        if (data.user.role !== "member") lockOfflineAttendance();
+        if (!data.user.hasMemberProfile && data.user.role !== "member")
+          lockOfflineAttendance();
         setCsrf(data.csrf);
         setUser(data.user);
+        if (data.quickSignInWarning) setToast(data.quickSignInWarning);
       })
       .catch(async error => {
         if (!error.status)
@@ -159,7 +169,7 @@ export default function App() {
       .finally(() => setChecked(true));
   }, []);
   useEffect(() => {
-    if (user && (!user.role || user.role === "member"))
+    if (user && (!user.role || user.role === "member" || user.hasMemberProfile))
       void refresh()
         .then(() => syncAttendance(api, setCsrf))
         .then(refresh)
@@ -167,8 +177,12 @@ export default function App() {
   }, [user, refresh]);
   useEffect(() => {
     if (!user && !offlineAttendance) return;
-    const upload = () => {
-      void api("/auth/me")
+    const upload = (restoreNative = false) => {
+      void (
+        restoreNative && Capacitor.isNativePlatform()
+          ? restoreSignIn()
+          : api("/auth/me")
+      )
         .then(async auth => {
           setCsrf(auth.csrf);
           if (offlineAttendance && auth.user.id !== offlineAttendance.user.id)
@@ -184,27 +198,34 @@ export default function App() {
         })
         .catch(() => {});
     };
-    addEventListener("online", upload);
-    const retry = setInterval(upload, 30000);
+    const uploadOnline = () => upload();
+    addEventListener("online", uploadOnline);
+    const retry = setInterval(() => upload(), 30000);
     const listener = Capacitor.isNativePlatform()
       ? NativeApp.addListener("appStateChange", ({ isActive }) => {
-          if (isActive) upload();
+          if (isActive) upload(true);
         })
       : null;
     return () => {
-      removeEventListener("online", upload);
+      removeEventListener("online", uploadOnline);
       clearInterval(retry);
       if (listener) void listener.then(handle => handle.remove());
     };
   }, [user, refresh, offlineAttendance]);
   useEffect(() => {
-    if (user?.role && user.role !== "member") location.replace(clubRecordsHref);
-  }, [user]);
+    if (
+      user?.role &&
+      user.role !== "member" &&
+      !user.hasMemberProfile &&
+      !offerQuickSetup
+    )
+      location.replace(clubRecordsHref);
+  }, [user, offerQuickSetup]);
   useEffect(() => {
     if (
       !Capacitor.isNativePlatform() ||
       !user ||
-      (user.role && user.role !== "member")
+      (user.role && user.role !== "member" && !user.hasMemberProfile)
     )
       return;
     const listener = NativeApp.addListener("appStateChange", ({ isActive }) => {
@@ -292,6 +313,7 @@ export default function App() {
   const profile = (data: Data) => run(() => api("/profile", "PUT", data));
   async function logout() {
     await api("/auth/logout", "POST", {});
+    markSignedOut();
     lockOfflineAttendance();
     void syncMemberNotifications(null);
     setCsrf("");
@@ -304,6 +326,7 @@ export default function App() {
       <div className="loading-screen">
         <Leaf />
         <p>Opening your club…</p>
+        <EvolixCredit />
       </div>
     );
   if (offlineAttendance)
@@ -349,6 +372,9 @@ export default function App() {
           >
             Lock and sign in
           </Button>
+          <footer className="page-footer">
+            <EvolixCredit />
+          </footer>
           {toast && (
             <p role="status" className="toast">
               {toast}
@@ -360,17 +386,21 @@ export default function App() {
   if (!user)
     return (
       <Auth
-        onSignedIn={data => {
+        onSignedIn={(data, fromPassword) => {
           lockOfflineAttendance();
           setCsrf(data.csrf);
           setUser(data.user);
+          if (data.quickSignInWarning) setToast(data.quickSignInWarning);
+          setOfferQuickSetup(!!fromPassword && Capacitor.isNativePlatform());
         }}
       />
     );
-  if (user.role && user.role !== "member") {
+  if (offerQuickSetup) return <NativeSignInSetup onDone={finishQuickSetup} />;
+  if (user.role && user.role !== "member" && !user.hasMemberProfile) {
     return (
       <div className="loading-screen">
         <p>Opening your club workspace…</p>
+        <EvolixCredit />
       </div>
     );
   }
@@ -379,6 +409,7 @@ export default function App() {
       <div className="loading-screen">
         <p>{error || "Loading your account…"}</p>
         {error && <Button onClick={() => void refresh()}>Retry</Button>}
+        <EvolixCredit />
       </div>
     );
   const page = route.split("/")[0],
@@ -494,6 +525,9 @@ export default function App() {
             ))}
           </nav>
           <div className="sidebar-bottom">
+            {user.role !== "member" && user.hasMemberProfile && (
+              <a href={clubRecordsHref}>My staff workspace</a>
+            )}
             <a href="#/club">
               <Shield size={18} />
               Membership & account
@@ -521,6 +555,11 @@ export default function App() {
               <LogOut size={20} />
             </button>
           </div>
+          {user.role !== "member" && user.hasMemberProfile && (
+            <a className="button secondary" href={clubRecordsHref}>
+              My staff workspace
+            </a>
+          )}
           {error && (
             <p className="error" role="alert">
               {error}
@@ -558,7 +597,12 @@ export default function App() {
   );
 }
 
-function Auth({ onSignedIn }: { onSignedIn: (data: Data) => void }) {
+function Auth({
+  onSignedIn,
+}: {
+  onSignedIn: (data: Data, fromPassword?: boolean) => void;
+}) {
+  const [rememberDevice, setRememberDevice] = useState(true);
   const [username, setUsername] = useState(""),
     [password, setPassword] = useState(""),
     [showPassword, setShowPassword] = useState(false),
@@ -605,7 +649,8 @@ function Auth({ onSignedIn }: { onSignedIn: (data: Data) => void }) {
               setError("");
               try {
                 onSignedIn(
-                  await api("/auth/login", "POST", { username, password })
+                  await passwordSignIn(username, password, rememberDevice),
+                  true
                 );
               } catch (e) {
                 setError((e as Error).message);
@@ -655,6 +700,16 @@ function Auth({ onSignedIn }: { onSignedIn: (data: Data) => void }) {
                 </button>
               </div>
             </div>
+            {Capacitor.isNativePlatform() && (
+              <label className="remember-phone">
+                <input
+                  type="checkbox"
+                  checked={rememberDevice}
+                  onChange={e => setRememberDevice(e.target.checked)}
+                />
+                <span>Keep me signed in on this phone for 30 days</span>
+              </label>
+            )}
             {error && (
               <p className="error" role="alert">
                 {error}

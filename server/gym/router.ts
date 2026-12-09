@@ -38,6 +38,7 @@ import { financeRouter } from "./finances";
 import { nfcRouter } from "./nfc";
 import { progressRouter } from "./progress";
 import { markTestRecord } from "./test-records";
+import { accountLink } from "./account-links";
 
 const day = z
   .string()
@@ -308,6 +309,12 @@ export const gymRouter = router({
           message: "The login or password is incorrect.",
         });
       }
+      if ((await accountLink(account.id))?.member_account_id === account.id)
+        throw new TRPCError({
+          code: "FORBIDDEN",
+          message:
+            "This membership is linked to your staff login. Use that login for both workspaces.",
+        });
       if (account.memberId !== null) {
         const [archived] = await db
           .select()

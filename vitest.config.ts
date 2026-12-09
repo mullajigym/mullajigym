@@ -5,6 +5,7 @@ const templateRoot = path.resolve(import.meta.dirname);
 
 export default defineConfig({
   root: templateRoot,
+  esbuild: { jsx: "automatic" },
   resolve: {
     alias: {
       "@": path.resolve(templateRoot, "client", "src"),
@@ -18,6 +19,10 @@ export default defineConfig({
     // so the billing suite's global dues generation cannot alter another
     // suite's fictional member while its confirmation snapshot is checked.
     fileParallelism: false,
-    include: ["server/**/*.test.ts", "server/**/*.spec.ts", "qa/native-*.test.ts"],
+    include: [
+      "server/**/*.test.ts",
+      "server/**/*.spec.ts",
+      "qa/native-*.test.ts",
+    ],
   },
 });

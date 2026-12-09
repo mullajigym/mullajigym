@@ -21,3 +21,5 @@
 .daily-targets .macro-grid strong { font-size:1.25rem; }
 .daily-targets .macro-grid small { font-size:.8rem; }
 .daily-targets .macro-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,7rem),1fr)); }
+.auth-panel .remember-phone{display:flex;align-items:flex-start;gap:12px;line-height:1.5;font-size:.875rem;margin:8px 0 16px}
+.auth-panel .remember-phone input{width:20px;min-width:20px;height:20px;min-height:20px;margin:2px 0 0;padding:0;accent-color:#c5ee53;flex-shrink:0}

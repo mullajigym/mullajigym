@@ -16,6 +16,7 @@ import {
 } from "../../drizzle/schema";
 import { getDb } from "../db";
 import type { GymAccount } from "../../shared/gym";
+import { accountLink } from "./account-links";
 
 const scrypt = promisify(scryptCallback);
 export const SESSION_COOKIE = "gymflow_session";
@@ -77,7 +78,15 @@ export async function readSession(req: Request): Promise<GymAccount | null> {
       .limit(1);
     if (archived) return null;
   }
-  return found || null;
+  if (!found) return null;
+  const link = await accountLink(found.id);
+  if (link?.member_account_id === found.id) return null;
+  return {
+    ...found,
+    hasMemberProfile:
+      found.role === "member" ||
+      (link?.staff_account_id === found.id && !link.member_archived),
+  };
 }
 export const cookieOptions = (req: Request) => ({
   httpOnly: true,

@@ -37,6 +37,7 @@ async page => {
   results.push(
     "Dated seven-day plan is visible with sets, reps and human demo buttons"
   );
+  await page.getByRole("button", { name: /^Monday,/ }).click();
   await page
     .getByRole("button", {
       name: "Watch Bench press demonstration",
@@ -70,6 +71,8 @@ async page => {
   results.push(
     "Real human video plays in the member app under the new service"
   );
+  const currentWeekday = new Intl.DateTimeFormat("en-IN", { weekday: "long", timeZone: "Asia/Kolkata" }).format(new Date());
+  await page.getByRole("button", { name: new RegExp("^" + currentWeekday + ",") }).click();
   await page
     .getByRole("button", { name: "Open saved workout", exact: true })
     .click();

@@ -1,12 +1,15 @@
 import type { CreateExpressContextOptions } from "@trpc/server/adapters/express";
 import type { User } from "../../drizzle/schema";
 import { sdk } from "./sdk";
+import type { GymAccount } from "../../shared/gym";
 
 export type TrpcContext = {
   req: CreateExpressContextOptions["req"];
   res: CreateExpressContextOptions["res"];
   user: User | null;
   requestId?: string;
+  // Set only by the authenticated member API after resolving a saved account link.
+  memberAccount?: GymAccount;
 };
 
 export async function createContext(

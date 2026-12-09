@@ -22,7 +22,7 @@ await writeFile(
   JSON.stringify(
     {
       appId: "com.mullajigym.member",
-      version: "0.7.0-live",
+      version: "0.7.1-live",
       apiOrigin: origin,
       appOrigin: origin,
       commit: execFileSync("git", ["rev-parse", "HEAD"], {

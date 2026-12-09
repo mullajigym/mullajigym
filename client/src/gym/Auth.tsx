@@ -1,4 +1,12 @@
-import { createContext, useContext, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   Activity,
   Dumbbell,
@@ -6,14 +14,23 @@ import {
   LockKeyhole,
   ShieldCheck,
   Trophy,
+  Fingerprint,
 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { trpc } from "@/lib/trpc";
 import type { GymAccount } from "@shared/gym";
 import { parseNfcPath } from "@shared/nfc-link";
 import { Capacitor } from "@capacitor/core";
+import { App as NativeApp } from "@capacitor/app";
 import "./nfc.css";
 import { lockOfflineAttendance } from "../../../member-client/src/attendanceOffline";
+import {
+  markSignedOut,
+  passwordSignIn,
+  quickSignIn,
+  restoreSignIn,
+} from "../../../member-client/src/quickAuth";
+import NativeSignInSetup from "../../../member-client/src/NativeSignInSetup";
 
 const AuthContext = createContext<{
   account: GymAccount;
@@ -25,18 +42,48 @@ export function useGymAccount() {
   return value;
 }
 export function GymGate({ children }: { children: ReactNode }) {
+  const [offerSetup, setOfferSetup] = useState(false);
+  const finishSetup = useCallback(() => setOfferSetup(false), []);
+  const restoring = useRef(false);
+  const attempted = useRef(false);
   const session = trpc.gym.session.useQuery(undefined, {
     retry: false,
     refetchInterval: 30_000,
   });
   const utils = trpc.useUtils();
   const cache = useQueryClient();
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    const restore = async () => {
+      if (restoring.current) return;
+      restoring.current = true;
+      try {
+        await restoreSignIn();
+        await utils.gym.session.invalidate();
+      } catch {
+        /* Keep the password and manual fingerprint options available. */
+      } finally {
+        restoring.current = false;
+      }
+    };
+    if (!session.isLoading && !session.data && !attempted.current) {
+      attempted.current = true;
+      void restore();
+    }
+    const listener = NativeApp.addListener("appStateChange", ({ isActive }) => {
+      if (isActive) void restore();
+    });
+    return () => {
+      void listener.then(handle => handle.remove());
+    };
+  }, [session.isLoading, session.data, utils]);
   const clearPersonalQueries = () =>
     cache.removeQueries({
       predicate: query => !JSON.stringify(query.queryKey).includes('"session"'),
     });
   const logout = trpc.gym.logout.useMutation({
     onSuccess: () => {
+      markSignedOut();
       lockOfflineAttendance();
       if (Capacitor.isNativePlatform())
         void import("../../../member-client/src/memberReminders")
@@ -46,10 +93,12 @@ export function GymGate({ children }: { children: ReactNode }) {
       clearPersonalQueries();
     },
   });
+  if (offerSetup) return <NativeSignInSetup onDone={finishSetup} />;
   if (session.isLoading)
     return (
       <div className="gx-loading">
         <LoaderCircle className="gx-spin" /> Opening your gym…
+        <EvolixCredit />
       </div>
     );
   if (session.error)
@@ -65,14 +114,16 @@ export function GymGate({ children }: { children: ReactNode }) {
         <button className="gx-btn" onClick={() => session.refetch()}>
           Try again
         </button>
+        <EvolixCredit />
       </div>
     );
   if (!session.data)
     return (
       <Login
-        onLogin={async () => {
+        onLogin={async fromPassword => {
           lockOfflineAttendance();
           clearPersonalQueries();
+          if (fromPassword && Capacitor.isNativePlatform()) setOfferSetup(true);
           await session.refetch();
         }}
       />
@@ -85,11 +136,34 @@ export function GymGate({ children }: { children: ReactNode }) {
     </AuthContext.Provider>
   );
 }
-function Login({ onLogin }: { onLogin: () => Promise<void> }) {
+function Login({
+  onLogin,
+}: {
+  onLogin: (fromPassword?: boolean) => Promise<void>;
+}) {
   const [login, setLogin] = useState("");
   const [password, setPassword] = useState("");
   const preview = trpc.gym.previewInfo.useQuery();
-  const signIn = trpc.gym.login.useMutation({ onSuccess: onLogin });
+  const [nativeBusy, setNativeBusy] = useState(false),
+    [nativeError, setNativeError] = useState(""),
+    [remember, setRemember] = useState(true);
+  const native = Capacitor.isNativePlatform();
+  const signIn = trpc.gym.login.useMutation({
+    onSuccess: () => onLogin(false),
+  });
+  const nativeSignIn = async (passwordLogin: boolean) => {
+    setNativeBusy(true);
+    setNativeError("");
+    try {
+      if (passwordLogin) await passwordSignIn(login, password, remember);
+      else await quickSignIn();
+      await onLogin(passwordLogin);
+    } catch (error) {
+      setNativeError((error as Error).message);
+    } finally {
+      setNativeBusy(false);
+    }
+  };
   const attendanceIntent = parseNfcPath(window.location.pathname);
   return (
     <main className="gx-login">
@@ -147,7 +221,8 @@ function Login({ onLogin }: { onLogin: () => Promise<void> }) {
           <form
             onSubmit={event => {
               event.preventDefault();
-              signIn.mutate({ login, password });
+              if (native) void nativeSignIn(true);
+              else signIn.mutate({ login, password });
             }}
           >
             <label className="gx-field">
@@ -173,6 +248,21 @@ function Login({ onLogin }: { onLogin: () => Promise<void> }) {
                 placeholder="Enter your password"
               />
             </label>
+            {native && (
+              <label className="gx-remember-phone">
+                <input
+                  type="checkbox"
+                  checked={remember}
+                  onChange={e => setRemember(e.target.checked)}
+                />
+                Keep me signed in on this phone for 30 days
+              </label>
+            )}
+            {nativeError && (
+              <p className="gx-error" role="alert">
+                {nativeError}
+              </p>
+            )}
             {signIn.error && (
               <p className="gx-error" role="alert">
                 {signIn.error.message}
@@ -183,10 +273,24 @@ function Login({ onLogin }: { onLogin: () => Promise<void> }) {
                 )}
               </p>
             )}
-            <button className="gx-btn gx-full" disabled={signIn.isPending}>
-              {signIn.isPending ? "Signing in…" : "Sign in"}
+            <button
+              className="gx-btn gx-full"
+              disabled={signIn.isPending || nativeBusy}
+            >
+              {signIn.isPending || nativeBusy ? "Signing in…" : "Sign in"}
             </button>
           </form>
+          {native && (
+            <button
+              type="button"
+              className="gx-btn gx-full gx-quick-signin"
+              disabled={nativeBusy}
+              onClick={() => void nativeSignIn(false)}
+            >
+              <Fingerprint size={18} />
+              Use fingerprint
+            </button>
+          )}
           <small className="gx-login-note">
             Your account determines which records you can access.
           </small>

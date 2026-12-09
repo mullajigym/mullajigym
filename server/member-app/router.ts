@@ -3,7 +3,20 @@ import { z, ZodError } from "zod";
 import { TRPCError } from "@trpc/server";
 import { parse } from "cookie";
 import { gymRouter } from "../gym/router";
-import { readSession, sessionToken, SESSION_COOKIE } from "../gym/auth";
+import {
+  readSession,
+  sessionToken,
+  SESSION_COOKIE,
+  tokenHash,
+  cookieOptions,
+} from "../gym/auth";
+import { sessionDuration } from "../../shared/session-policy";
+import {
+  accountLinkSchema,
+  accountLinkRoutes,
+  accountCapabilities,
+  ownMemberAccount,
+} from "../gym/account-links";
 import { appOrigin } from "../_core/hosting";
 import { getPool } from "../postgres/db";
 import { MemberStore, fail } from "./store";
@@ -42,6 +55,7 @@ export async function memberAppRouter() {
     origin = appOrigin();
   if (!origin) throw new Error("The member app requires APP_ORIGIN.");
   await pool.query(expenseBillSchema);
+  await pool.query(accountLinkSchema);
   router.use(json({ limit: "256kb" }));
   const wrap =
     (run: (req: any, res: any) => Promise<any>) =>
@@ -54,6 +68,7 @@ export async function memberAppRouter() {
       res,
       user: null,
       requestId: res.locals.requestId,
+      memberAccount: req.memberAccount,
     });
   router.use((req, res, next) => {
     res.set("Cache-Control", "no-store");
@@ -80,6 +95,9 @@ export async function memberAppRouter() {
     CROSS JOIN gym_member_app_workout_links l CROSS JOIN gym_member_app_passkeys k
     CROSS JOIN gym_member_app_challenges c CROSS JOIN gym_member_app_devices d
     WHERE false`);
+        await pool.query(
+          "SELECT staff_account_id,member_account_id,member_id,active FROM gym_account_member_links WHERE false"
+        );
         ready = true;
       } catch {
         /* A missing migration or unavailable database is not ready. */
@@ -87,7 +105,7 @@ export async function memberAppRouter() {
       res.status(ready ? 200 : 503).json({
         status: ready ? "ok" : "not_ready",
         app: "Mullaji Gym",
-        memberAppVersion: "0.7.0",
+        memberAppVersion: "0.7.1",
       });
     })
   );
@@ -106,6 +124,7 @@ export async function memberAppRouter() {
         .object({
           username: z.string().trim().min(1).max(190),
           password: z.string().min(1).max(128),
+          rememberDevice: z.boolean().optional(),
         })
         .strict()
         .parse(req.body);
@@ -126,7 +145,18 @@ export async function memberAppRouter() {
       const token = cookie ? parse(cookie)[SESSION_COOKIE] : null;
       if (!row || !token)
         fail("Sign in could not complete. Please try again.", 500);
-      res.json({ user: safeAccount(row), csrf: csrfFor(token) });
+      if (input.rememberDevice) {
+        const maxAge = sessionDuration(true, row.role);
+        await pool.query(
+          "UPDATE gym_sessions SET expires_at=$1 WHERE token_hash=$2 AND account_id=$3",
+          [new Date(Date.now() + maxAge), tokenHash(token), row.id]
+        );
+        res.cookie(SESSION_COOKIE, token, { ...cookieOptions(req), maxAge });
+      }
+      res.json({
+        user: safeAccount(await accountCapabilities(row)),
+        csrf: csrfFor(token),
+      });
     })
   );
   publicQuickAuth(router, pool, origin, wrap);
@@ -158,6 +188,20 @@ export async function memberAppRouter() {
       res.json({ ok: true });
     })
   );
+  protectedQuickAuth(router, pool, origin, wrap);
+  accountLinkRoutes(router, pool, wrap);
+  router.use((req: any, res, next) => {
+    wrap(async () => {
+      if (req.account.role !== "member") {
+        const own = await ownMemberAccount(pool, req.account.id);
+        if (own) {
+          req.memberAccount = own;
+          req.account = own;
+        }
+      }
+      next();
+    })(req, res, next);
+  });
   router.use((req: any, res, next) => {
     if (req.account.role !== "member" || !req.account.memberId)
       return res.status(403).json({
@@ -165,7 +209,6 @@ export async function memberAppRouter() {
       });
     next();
   });
-  protectedQuickAuth(router, pool, origin, wrap);
   router.get(
     "/state",
     wrap(async (req, res) =>

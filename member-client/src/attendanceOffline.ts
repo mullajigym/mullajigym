@@ -121,7 +121,8 @@ export function rememberAttendance(
   visits: Visit[],
   active: boolean
 ) {
-  if (!user.id || user.role !== "member") return Promise.resolve();
+  if (!user.id || (user.role !== "member" && !user.hasMemberProfile))
+    return Promise.resolve();
   return exclusive(async () => {
     const owner = String(user.id),
       stored = await read(owner);

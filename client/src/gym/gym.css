@@ -1929,3 +1929,5 @@
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
+
+.gx-remember-phone{display:flex;align-items:flex-start;gap:10px;font-size:.875rem;line-height:1.5;margin:12px 0}.gx-remember-phone input{width:20px;height:20px;flex-shrink:0;margin-top:2px}.gx-quick-signin{margin-top:12px;background:transparent;border:1px solid currentColor}

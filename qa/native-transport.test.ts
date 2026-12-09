@@ -6,6 +6,7 @@ vi.mock("@capacitor/core", () => ({
 }));
 import { gymFetch } from "../client/src/lib/gymFetch";
 import { api, setCsrf } from "../member-client/src/api";
+import nativeConfig from "../capacitor.config";
 beforeEach(() => {
   vi.stubEnv("VITE_API_ORIGIN", "https://mullajigym.pages.dev");
   vi.stubEnv("VITE_APP_ORIGIN", "https://mullajigym.pages.dev");
@@ -14,6 +15,9 @@ beforeEach(() => {
   setCsrf("");
 });
 describe("bundled native transport", () => {
+  it("disables SDK request and cookie logging in the phone build", () => {
+    expect(nativeConfig.loggingBehavior).toBe("none");
+  });
   it("member sign-in uses the live HTTPS host and original origin guard", async () => {
     bridge.request.mockResolvedValue({
       status: 200,

@@ -12,7 +12,7 @@ export const writeGuard = publicProcedure.use(({ ctx, type, next }) => {
   return next();
 });
 export const authenticated = writeGuard.use(async ({ ctx, next }) => {
-  const account = await readSession(ctx.req);
+  const account = ctx.memberAccount || (await readSession(ctx.req));
   if (!account)
     throw new TRPCError({
       code: "UNAUTHORIZED",
