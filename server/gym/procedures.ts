@@ -2,6 +2,7 @@ import { TRPCError } from "@trpc/server";
 import { publicProcedure } from "../_core/trpc";
 import { readSession } from "./auth";
 import { allowedMutationOrigin } from "../_core/hosting";
+import { runAutomaticCheckouts } from "./automatic-checkout";
 
 export const writeGuard = publicProcedure.use(({ ctx, type, next }) => {
   if (type === "mutation" && !allowedMutationOrigin(ctx.req))
@@ -18,6 +19,7 @@ export const authenticated = writeGuard.use(async ({ ctx, next }) => {
       code: "UNAUTHORIZED",
       message: "Please sign in to Evolix GymFlow.",
     });
+  await runAutomaticCheckouts();
   return next({ ctx: { ...ctx, account } });
 });
 export const administrator = authenticated.use(({ ctx, next }) => {

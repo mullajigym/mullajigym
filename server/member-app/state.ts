@@ -104,8 +104,23 @@ export async function memberState(
     )
   ).rows.map(row => JSON.parse(row.result));
   const club = clubFromLegacy(legacy);
+  const automatic = (
+    await store.pool.query(
+      "SELECT visit_id,due_at,applied FROM gym_visit_auto_checkouts WHERE member_id=$1",
+      [account.memberId]
+    )
+  ).rows;
   club.visits = club.visits.map((visit: any) => ({
     ...visit,
+    ...(automatic.find(v => v.visit_id === visit.id)
+      ? {
+          autoCheckoutAt: iso(
+            automatic.find(v => v.visit_id === visit.id).due_at
+          ),
+          automaticCheckout: automatic.find(v => v.visit_id === visit.id)
+            .applied,
+        }
+      : {}),
     source:
       captured.find(row => row.visit.id === visit.id)?.source || visit.source,
   }));

@@ -6,6 +6,10 @@ import { visitMinutes } from "../../shared/gym";
 import { router } from "../_core/trpc";
 import { database, newToken, tokenHash } from "./auth";
 import { administrator, authenticated } from "./procedures";
+import {
+  scheduleAutomaticCheckout,
+  assertDailyAttendance,
+} from "./automatic-checkout";
 
 const actionInput = z.enum(["check-in", "check-out"]);
 type Action = z.infer<typeof actionInput>;
@@ -293,6 +297,7 @@ export const nfcRouter = router({
         const now = new Date();
         let result: Result;
         if (action === "check-in") {
+          await assertDailyAttendance(tx, member.id, now);
           if (state.open)
             return fail(
               "You are already checked in. Review attendance again to confirm Check Out."
@@ -305,6 +310,7 @@ export const nfcRouter = router({
               openMemberId: member.id,
             })
             .$returningId();
+          await scheduleAutomaticCheckout(tx, id, member.id, now);
           result = {
             action,
             visitId: id,

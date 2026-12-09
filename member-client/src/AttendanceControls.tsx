@@ -17,6 +17,10 @@ import {
   scanAttendanceTag,
 } from "./attendanceNfc.ts";
 import { istTime, dateLabel } from "../shared/gymflow/club-helpers.ts";
+import {
+  attendedOnDay,
+  automaticCheckoutAt,
+} from "../../shared/automatic-checkout";
 
 export default function AttendanceControls({
   tagKey,
@@ -46,20 +50,35 @@ export default function AttendanceControls({
         .catch(e => setError(e.message));
     };
     update();
+    const timer = setInterval(update, 10000);
     addEventListener("mullaji-attendance-changed", update);
     void nfcStatus()
       .then(setStatus)
       .catch(() => {});
     return () => {
       removeEventListener("mullaji-attendance-changed", update);
+      clearInterval(timer);
       scan.current?.abort();
     };
   }, []);
   const visits = cache ? attendanceView(cache) : [];
   const open = visits.find(v => !v.checkOut),
     action = open ? "Check Out" : "Check In";
+  const completedToday = !open && attendedOnDay(visits);
   async function confirm() {
     if (busy) return;
+    if (open && Date.now() < Date.parse(automaticCheckoutAt(open.checkIn))) {
+      const elapsed = Math.max(
+        0,
+        Math.floor((Date.now() - Date.parse(open.checkIn)) / 60000)
+      );
+      if (
+        !window.confirm(
+          `You checked in ${elapsed} minute${elapsed === 1 ? "" : "s"} ago. You have just started your session. Check out now? You cannot check in again today. Otherwise, checkout is automatic after 90 minutes.`
+        )
+      )
+        return;
+    }
     setBusy(true);
     setError("");
     try {
@@ -109,6 +128,11 @@ export default function AttendanceControls({
           {cache?.user.displayName || "Your account"} ·{" "}
           {open ? "Checked in at " + istTime(open.checkIn) : "No open visit"}
         </p>
+        <p className="note">
+          {open?.autoCheckoutAt
+            ? `Automatic Check Out at ${istTime(open.autoCheckoutAt)} · 90 minutes after Check In. You can check out earlier.`
+            : "New visits check out automatically after 90 minutes. Manual attendance works offline after signing in online once."}
+        </p>
         {offline && (
           <p className="note" role="status">
             <WifiOff size={16} /> Offline attendance mode. Your entries stay on
@@ -127,13 +151,16 @@ export default function AttendanceControls({
               !cache ||
               !cache.active ||
               scanning ||
-              !!cache.queue.some(q => q.error)
+              !!cache.queue.some(q => q.error) ||
+              completedToday
             }
             onClick={() => void confirm()}
           >
             {busy
               ? "Saving…"
-              : `Confirm ${tagKey ? "NFC" : "manual"} ${action}`}
+              : completedToday
+                ? "Attendance completed today"
+                : `Confirm ${tagKey ? "NFC" : "manual"} ${action}`}
           </Button>
           {tagKey && (
             <Button secondary disabled onClick={() => undefined}>
@@ -158,6 +185,12 @@ export default function AttendanceControls({
             </Button>
           )}
         </div>
+        {completedToday && (
+          <p role="status" className="note">
+            Your check-in and checkout are saved. Next check-in is available
+            tomorrow (India time).
+          </p>
+        )}
         {!tagKey && !status.supported && (
           <p className="note">
             NFC scanning needs an NFC-enabled phone and a supported app/browser.
@@ -210,7 +243,11 @@ export default function AttendanceControls({
             <div className="attendance-pending" key={q.event.id}>
               <strong>
                 {q.event.action === "check-in" ? "Check In" : "Check Out"} ·{" "}
-                {q.event.source === "NFC" ? "NFC tag" : "Manual"}
+                {q.event.source === "NFC"
+                  ? "NFC tag"
+                  : q.event.source === "AUTO"
+                    ? "Automatic · 90 minutes"
+                    : "Manual"}
               </strong>
               <small>{new Date(q.event.recordedAt).toLocaleString()}</small>
               <span className="badge">
@@ -302,6 +339,7 @@ export default function AttendanceControls({
                 <span>In {istTime(v.checkIn)}</span>
                 <span>
                   {v.checkOut ? "Out " + istTime(v.checkOut) : "Checked in"}
+                  {v.automaticCheckout && <small>Automatic · 90 minutes</small>}
                 </span>
               </div>
             ))

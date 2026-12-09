@@ -1,6 +1,10 @@
 import { duplicateKey } from "../database-errors";
 import { logSignInOutcome } from "./auth-diagnostics";
 import { visitInIstMonth } from "./calendar-sql";
+import {
+  scheduleAutomaticCheckout,
+  assertDailyAttendance,
+} from "./automatic-checkout";
 import { TRPCError } from "@trpc/server";
 import { and, asc, desc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -775,11 +779,17 @@ export const gymRouter = router({
               message:
                 "This membership is archived. Ask the administrator to restore it.",
             });
-          await tx.insert(S.gymVisits).values({
-            memberId: person.id,
-            checkIn: new Date(),
-            openMemberId: person.id,
-          });
+          const start = new Date();
+          await assertDailyAttendance(tx, person.id, start);
+          const [{ id }] = await tx
+            .insert(S.gymVisits)
+            .values({
+              memberId: person.id,
+              checkIn: start,
+              openMemberId: person.id,
+            })
+            .$returningId();
+          await scheduleAutomaticCheckout(tx, id, person.id, start);
         });
       } catch (error) {
         if (duplicateKey(error))

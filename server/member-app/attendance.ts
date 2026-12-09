@@ -1,11 +1,16 @@
 import { z } from "zod";
 import { digest, fail, type MemberStore } from "./store";
+import {
+  automaticCheckoutAt,
+  attendanceDayBounds,
+} from "../../shared/automatic-checkout";
 
 export const attendanceEvent = z
   .object({
     id: z.string().uuid(),
     action: z.enum(["check-in", "check-out"]),
-    source: z.enum(["MANUAL", "NFC"]),
+    source: z.enum(["MANUAL", "NFC", "AUTO"]),
+    autoCheckoutMinutes: z.literal(90).optional(),
     recordedAt: z.string().datetime(),
     expectedLatestId: z.number().int().positive().nullable(),
     expectedOpenId: z.number().int().positive().nullable(),
@@ -16,7 +21,15 @@ export const attendanceEvent = z
       .optional(),
   })
   .strict()
-  .refine(e => e.source !== "NFC" || !!e.tagKey, "Scan the club tag first.");
+  .refine(e => e.source !== "NFC" || !!e.tagKey, "Scan the club tag first.")
+  .refine(
+    e => !e.autoCheckoutMinutes || e.action === "check-in",
+    "Only Check In can schedule automatic checkout."
+  )
+  .refine(
+    e => e.source !== "AUTO" || e.action === "check-out",
+    "Automatic attendance only checks out."
+  );
 export type AttendanceEvent = z.infer<typeof attendanceEvent>;
 const eventHash = (account: number, id: string) =>
   digest(`member-attendance/v1:${account}:${id}`);
@@ -97,17 +110,96 @@ export async function saveAttendance(
       expectedLatest = prior.visit.id;
       expectedOpen = prior.visit.checkOut ? null : prior.visit.id;
     }
+    const timed = expectedOpen
+      ? (
+          await tx.query(
+            "SELECT * FROM gym_visit_auto_checkouts WHERE visit_id=$1 AND member_id=$2 FOR UPDATE",
+            [expectedOpen, account.memberId]
+          )
+        ).rows[0]
+      : undefined;
+    const target = visits.find(v => v.id === expectedOpen);
+    const corrected =
+      timed?.applied &&
+      Boolean(
+        (
+          await tx.query(
+            "SELECT id FROM gym_visit_corrections WHERE visit_id=$1 LIMIT 1",
+            [expectedOpen]
+          )
+        ).rowCount
+      );
+    const automatic = event.source === "AUTO";
     if (
-      (latest?.id ?? null) !== expectedLatest ||
-      (open?.id ?? null) !== expectedOpen
+      automatic &&
+      (event.action !== "check-out" ||
+        !timed ||
+        at.toISOString() !== new Date(timed.due_at).toISOString() ||
+        at > now)
+    )
+      fail(
+        "Automatic checkout must match this visit's ninety-minute deadline.",
+        409
+      );
+    // A server timer may already have closed this exact visit while its phone was offline.
+    const resolvedAutomatic =
+      event.action === "check-out" &&
+      target?.check_out &&
+      (automatic ||
+        (timed?.applied &&
+          at >= new Date(timed.due_at) &&
+          new Date(target.check_out).getTime() ===
+            new Date(timed.due_at).getTime()));
+    const earlierOfflineCheckout =
+      !automatic &&
+      event.action === "check-out" &&
+      timed?.applied &&
+      !corrected &&
+      target?.check_out &&
+      new Date(target.check_out).getTime() ===
+        new Date(timed.due_at).getTime() &&
+      at >= new Date(target.check_in) &&
+      at <= new Date(timed.due_at) &&
+      latest?.id === target.id;
+    if (
+      !resolvedAutomatic &&
+      !earlierOfflineCheckout &&
+      ((latest?.id ?? null) !== expectedLatest ||
+        (open?.id ?? null) !== expectedOpen)
     )
       fail(
         "Attendance changed on another device or at the desk. This phone's entry is retained for review; existing visits were not changed.",
         409
       );
     let visit;
-    if (event.action === "check-in") {
+    if (resolvedAutomatic) {
+      visit = target;
+    } else if (earlierOfflineCheckout) {
+      visit = (
+        await tx.query(
+          "UPDATE gym_visits SET check_out=$1 WHERE id=$2 RETURNING *",
+          [at, target.id]
+        )
+      ).rows[0];
+      await tx.query(
+        "UPDATE gym_visit_auto_checkouts SET applied=false WHERE visit_id=$1",
+        [target.id]
+      );
+    } else if (event.action === "check-in") {
       if (open) fail("You are already checked in.", 409);
+      const { start, end } = attendanceDayBounds(at);
+      if (
+        (
+          await tx.query(
+            "SELECT id FROM gym_visits WHERE member_id=$1 AND check_in>=$2 AND check_in<$3 LIMIT 1",
+            [account.memberId, start, end]
+          )
+        ).rowCount
+      )
+        fail(
+          "Your attendance is already recorded today. One check-in and checkout per day; try again tomorrow (India time).",
+          409
+        );
       if (latest && at < new Date(latest.check_out || latest.check_in))
         fail(
           "This check-in overlaps a saved visit. Ask the front desk to review it.",
@@ -119,6 +211,10 @@ export async function saveAttendance(
           [account.memberId, at]
         )
       ).rows[0];
+      await tx.query(
+        "INSERT INTO gym_visit_auto_checkouts(visit_id,member_id,due_at) VALUES($1,$2,$3)",
+        [visit.id, account.memberId, automaticCheckoutAt(at)]
+      );
     } else {
       if (!open || at < new Date(open.check_in))
         fail("Check-out must follow your open check-in.", 409);
@@ -128,6 +224,11 @@ export async function saveAttendance(
           [at, open.id]
         )
       ).rows[0];
+      if (timed)
+        await tx.query(
+          "UPDATE gym_visit_auto_checkouts SET processed_at=$1,applied=$2 WHERE visit_id=$3",
+          [now, automatic, visit.id]
+        );
     }
     const result = {
       captureVersion: 1,
@@ -141,6 +242,14 @@ export async function saveAttendance(
         id: visit.id,
         checkIn: visit.check_in.toISOString(),
         checkOut: visit.check_out?.toISOString() ?? null,
+        ...(event.action === "check-in" || timed
+          ? {
+              autoCheckoutAt:
+                event.action === "check-in"
+                  ? automaticCheckoutAt(at)
+                  : new Date(timed.due_at).toISOString(),
+            }
+          : {}),
       },
     };
     await tx.query(

@@ -1,11 +1,18 @@
 import type { Data } from "../shared/domain.ts";
 import type { AttendanceEvent } from "../../server/member-app/attendance";
+import {
+  automaticCheckoutAt,
+  dueAutomaticCheckout,
+  attendedOnDay,
+} from "../../shared/automatic-checkout";
 
 export type Visit = {
   id: number;
   checkIn: string;
   checkOut: string | null;
   source?: string;
+  autoCheckoutAt?: string;
+  automaticCheckout?: boolean;
 };
 export type QueuedAttendance = { event: AttendanceEvent; error?: string };
 export type AttendanceCache = {
@@ -153,10 +160,15 @@ export function denyOfflineAttendance(accountId: string) {
   lockOfflineAttendance();
 }
 export async function loadAttendance(): Promise<AttendanceCache | null> {
-  const owner = localStorage.getItem(pointer);
-  if (!owner) return null;
-  const stored = await read(owner);
-  return stored ? decrypt(stored) : null;
+  return exclusive(async () => {
+    const owner = localStorage.getItem(pointer);
+    if (!owner) return null;
+    const stored = await read(owner);
+    if (!stored) return null;
+    const value = await decrypt(stored);
+    if (appendAutomaticCheckout(value)) await write(owner, stored.key, value);
+    return value;
+  });
 }
 export async function resumeAttendance() {
   const value = await loadAttendance();
@@ -180,6 +192,7 @@ export async function unlockSavedAttendance(
       : value.verifiedAt + recentAccess;
     if (until <= Date.now()) return null;
     value.offlineUntil = until;
+    appendAutomaticCheckout(value);
     await write(owner, stored.key, value);
     localStorage.setItem(pointer, owner);
     changed();
@@ -248,13 +261,39 @@ export function attendanceView(cache: AttendanceCache) {
         checkIn: event.recordedAt,
         checkOut: null,
         source: "PENDING",
+        ...(event.autoCheckoutMinutes === 90
+          ? { autoCheckoutAt: automaticCheckoutAt(event.recordedAt) }
+          : {}),
       });
     else {
       const open = visits.find(v => !v.checkOut);
-      if (open) open.checkOut = event.recordedAt;
+      if (open) {
+        open.checkOut = event.recordedAt;
+        open.automaticCheckout = event.source === "AUTO";
+      }
     }
   }
   return visits;
+}
+function appendAutomaticCheckout(value: AttendanceCache) {
+  if (value.queue.some(q => q.error)) return false;
+  const due = dueAutomaticCheckout(attendanceView(value), Date.now());
+  if (!due) return false;
+  const last = value.queue.at(-1)?.event;
+  value.queue.push({
+    event: {
+      id: crypto.randomUUID(),
+      source: "AUTO",
+      action: "check-out",
+      recordedAt: due.autoCheckoutAt!,
+      expectedLatestId: value.visits.length
+        ? Math.max(...value.visits.map(v => v.id))
+        : null,
+      expectedOpenId: value.visits.find(v => !v.checkOut)?.id ?? null,
+      ...(last ? { parentId: last.id } : {}),
+    },
+  });
+  return true;
 }
 export function recordAttendance(
   source: "MANUAL" | "NFC",
@@ -269,6 +308,7 @@ export function recordAttendance(
         "Sign in online once to prepare offline attendance on this phone."
       );
     const value = await decrypt(stored);
+    if (appendAutomaticCheckout(value)) await write(owner, stored.key, value);
     if (!value.active)
       throw new Error(
         "Your membership is inactive. Ask the front desk for help."
@@ -287,6 +327,10 @@ export function recordAttendance(
       );
     const visible = attendanceView(value),
       open = visible.find(v => !v.checkOut);
+    if (!open && attendedOnDay(visible))
+      throw new Error(
+        "Your attendance is completed today. You can check in again tomorrow (India time)."
+      );
     const last = value.queue.at(-1)?.event;
     if (intendedAction && intendedAction !== (open ? "check-out" : "check-in"))
       throw new Error(
@@ -302,6 +346,7 @@ export function recordAttendance(
         : null,
       expectedOpenId: value.visits.find(v => !v.checkOut)?.id ?? null,
       ...(last ? { parentId: last.id } : {}),
+      ...(!open ? { autoCheckoutMinutes: 90 as const } : {}),
       ...(tagKey ? { tagKey } : {}),
     };
     value.queue.push({ event });
@@ -355,6 +400,7 @@ export function syncAttendance(
     const stored = await read(owner);
     if (!stored) return;
     const value = await decrypt(stored);
+    if (appendAutomaticCheckout(value)) await write(owner, stored.key, value);
     if (!value.queue.length) return;
     const auth = await send("/auth/me");
     if (attendanceAccountId(auth.user) !== owner)
@@ -369,10 +415,13 @@ export function syncAttendance(
       const pending = value.queue[0];
       if (pending.error) break;
       try {
+        // The local deadline marker is not needed on the wire; older servers accept the original payload.
+        const sent = { ...pending.event };
+        delete sent.autoCheckoutMinutes;
         const result = await send(
           "/club/attendance/events",
           "POST",
-          pending.event
+          sent
         );
         value.visits = [
           result.visit,

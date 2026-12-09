@@ -105,7 +105,7 @@ export async function memberAppRouter() {
       res.status(ready ? 200 : 503).json({
         status: ready ? "ok" : "not_ready",
         app: "Mullaji Gym",
-        memberAppVersion: "0.7.1",
+        memberAppVersion: "0.7.2",
       });
     })
   );

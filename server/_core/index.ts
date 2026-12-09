@@ -14,6 +14,7 @@ import { createHealthHandler } from "./health";
 import { attachRequestId, logServerFailure } from "./errorHandling";
 
 import { memberAppRouter } from "../member-app/router";
+import { prepareAutomaticCheckout } from "../gym/automatic-checkout";
 
 async function startServer() {
   const app = express();
@@ -24,6 +25,7 @@ async function startServer() {
   if (process.env.TRUST_PROXY === "1") app.set("trust proxy", 1);
   if (process.env.MEMBER_APP_ENABLED === "1")
     app.use("/api/member-app", await memberAppRouter());
+  await prepareAutomaticCheckout();
   // Configure body parser with larger size limit for file uploads
   app.use(express.json({ limit: "50mb" }));
   app.use(express.urlencoded({ limit: "50mb", extended: true }));
