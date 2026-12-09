@@ -23,7 +23,13 @@ import { parseNfcPath } from "@shared/nfc-link";
 import { Capacitor } from "@capacitor/core";
 import { App as NativeApp } from "@capacitor/app";
 import "./nfc.css";
-import { lockOfflineAttendance } from "../../../member-client/src/attendanceOffline";
+import {
+  lockOfflineAttendance,
+  rememberAttendance,
+  resumeAttendance,
+  denyOfflineAttendance,
+} from "../../../member-client/src/attendanceOffline";
+import { api } from "../../../member-client/src/api";
 import {
   markSignedOut,
   passwordSignIn,
@@ -31,6 +37,7 @@ import {
   restoreSignIn,
 } from "../../../member-client/src/quickAuth";
 import NativeSignInSetup from "../../../member-client/src/NativeSignInSetup";
+import { connectionUnavailable } from "@shared/connectivity";
 
 const AuthContext = createContext<{
   account: GymAccount;
@@ -53,12 +60,58 @@ export function GymGate({ children }: { children: ReactNode }) {
   const utils = trpc.useUtils();
   const cache = useQueryClient();
   useEffect(() => {
+    if (!Capacitor.isNativePlatform() && "serviceWorker" in navigator)
+      void navigator.serviceWorker.register("/sw.js").catch(() => {});
+    if (
+      navigator.onLine === false ||
+      (session.error &&
+        connectionUnavailable({ status: session.error.data?.httpStatus }))
+    )
+      void resumeAttendance()
+        .then(value => {
+          if (value) location.replace("/#/attendance");
+        })
+        .catch(() => {});
+  }, [session.error]);
+  useEffect(() => {
+    const account = session.data;
+    if (!account || account.role === "member") return;
+    if (!account.hasMemberProfile) {
+      denyOfflineAttendance(String(account.id));
+      return;
+    }
+    void api("/state")
+      .then(state =>
+        rememberAttendance(
+          {
+            ...account,
+            id: String(account.id),
+            displayName: account.name,
+            fitnessAccountId: String(account.fitnessAccountId || account.id),
+          },
+          state.club.visits,
+          !!state.club.membership.active
+        )
+      )
+      .catch(() => {});
+  }, [
+    session.data?.id,
+    session.data?.fitnessAccountId,
+    session.data?.hasMemberProfile,
+    session.data?.name,
+    session.data?.role,
+  ]);
+  useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
     const restore = async () => {
       if (restoring.current) return;
       restoring.current = true;
       try {
-        await restoreSignIn();
+        const restored = await restoreSignIn();
+        if (restored.offlineAttendance) {
+          location.replace("/#/attendance");
+          return;
+        }
         await utils.gym.session.invalidate();
       } catch {
         /* Keep the password and manual fingerprint options available. */
@@ -156,7 +209,13 @@ function Login({
     setNativeError("");
     try {
       if (passwordLogin) await passwordSignIn(login, password, remember);
-      else await quickSignIn();
+      else {
+        const restored = await quickSignIn();
+        if (restored.offlineAttendance) {
+          location.replace("/#/attendance");
+          return;
+        }
+      }
       await onLogin(passwordLogin);
     } catch (error) {
       setNativeError((error as Error).message);

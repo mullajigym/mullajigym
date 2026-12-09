@@ -109,6 +109,7 @@ test("one staff login opens only its own retained member profile; linking is rev
     const me = await req(admin, "/auth/me");
     assert.equal(me.data.user.role, "admin");
     assert.equal(me.data.user.hasMemberProfile, true);
+    assert.equal(me.data.user.fitnessAccountId, String(own.id));
     const ownState = await req(admin, "/state");
     assert.equal(ownState.status, 200, JSON.stringify(ownState.data));
     assert.equal(

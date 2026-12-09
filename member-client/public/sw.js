@@ -1,14 +1,29 @@
 // Cache only the public member shell/assets. Private API/club responses never enter Cache Storage.
-const shellCache = "mullaji-public-shell-v1";
+const shellCache = "mullaji-public-shell-v2";
 self.addEventListener("fetch", event => {
   const url = new URL(event.request.url);
   if (
     event.request.method !== "GET" ||
     url.origin !== self.location.origin ||
-    url.pathname.startsWith("/api/") ||
-    url.pathname.startsWith("/club-records/")
+    url.pathname.startsWith("/api/")
   )
     return;
+  if (url.pathname.startsWith("/club-records/")) {
+    if (event.request.mode === "navigate")
+      event.respondWith(
+        fetch(event.request)
+          .then(response => {
+            if (response.status >= 500) throw new Error("Club unavailable");
+            return response;
+          })
+          .catch(() =>
+            Response.redirect(
+              new URL("/#/attendance", self.location.origin).href
+            )
+          )
+      );
+    return;
+  }
   const navigation =
     event.request.mode === "navigate" &&
     (url.pathname === "/" ||
@@ -23,6 +38,8 @@ self.addEventListener("fetch", event => {
         key = navigation ? "/" : event.request;
       try {
         const response = await fetch(event.request);
+        if (navigation && response.status >= 500)
+          throw new Error("Member shell unavailable");
         if (
           response.ok &&
           (!navigation ||
@@ -56,7 +73,14 @@ self.addEventListener("install", event =>
   )
 );
 self.addEventListener("activate", event =>
-  event.waitUntil(self.clients.claim())
+  event.waitUntil(
+    (async () => {
+      for (const key of await caches.keys())
+        if (key.startsWith("mullaji-public-shell-") && key !== shellCache)
+          await caches.delete(key);
+      await self.clients.claim();
+    })()
+  )
 );
 self.addEventListener("notificationclick", event => {
   event.notification.close();

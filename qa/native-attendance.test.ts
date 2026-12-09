@@ -13,7 +13,11 @@ import {
   scanAttendanceTag,
   scannedAttendanceKey,
 } from "../member-client/src/attendanceNfc";
-import { attendanceView } from "../member-client/src/attendanceOffline";
+import {
+  attendanceView,
+  attendanceAccountId,
+  mergeAttendanceQueues,
+} from "../member-client/src/attendanceOffline";
 import { attendanceEvent } from "../server/member-app/attendance";
 vi.stubGlobal("location", { origin: "https://mullajigym.pages.dev" });
 const key = "a".repeat(64),
@@ -27,6 +31,32 @@ const event = {
   expectedOpenId: null,
 };
 describe("attendance capture and scanner", () => {
+  it("keeps the original fitness owner when its login is linked to staff", () => {
+    expect(attendanceAccountId({ id: "3", role: "member" })).toBe("3");
+    expect(
+      attendanceAccountId({
+        id: "1",
+        role: "admin",
+        hasMemberProfile: true,
+        fitnessAccountId: "3",
+      })
+    ).toBe("3");
+    expect(attendanceAccountId({ id: "4", role: "member" })).not.toBe("3");
+  });
+  it("preserves timestamps and review flags while merging former-login queues without duplicate sends", () => {
+    const original = { event: { ...event } },
+      flagged = { event: { ...event }, error: "Needs desk review" };
+    const merged = mergeAttendanceQueues([original], [flagged]);
+    expect(merged).toEqual([flagged]);
+    expect(original).not.toHaveProperty("error");
+    expect(merged[0].event.recordedAt).toBe(event.recordedAt);
+    const collision = mergeAttendanceQueues(
+      [original],
+      [{ event: { ...event, source: "NFC", tagKey: key } }]
+    );
+    expect(collision).toHaveLength(2);
+    expect(collision[1].error).toContain("different details");
+  });
   it("requires an NFC key and rejects payload-selected member identities", () => {
     expect(attendanceEvent.safeParse(event).success).toBe(true);
     expect(attendanceEvent.safeParse({ ...event, source: "NFC" }).success).toBe(

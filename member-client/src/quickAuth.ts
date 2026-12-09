@@ -5,6 +5,11 @@ import {
   browserSupportsWebAuthn,
 } from "@simplewebauthn/browser";
 import { api, setCsrf } from "./api.ts";
+import {
+  unlockSavedAttendance,
+  denyOfflineAttendance,
+} from "./attendanceOffline";
+import { connectionUnavailable } from "../../shared/connectivity";
 
 const server =
   "mullaji-gym-member:" +
@@ -24,6 +29,8 @@ function metadata(name: string, value?: string | null) {
   return null;
 }
 function signedIn(value: any) {
+  if (value.user.role !== "member" && !value.user.hasMemberProfile)
+    denyOfflineAttendance(String(value.user.id));
   setCsrf(value.csrf);
   if (Capacitor.isNativePlatform()) {
     metadata(accountKey, String(value.user.id));
@@ -39,6 +46,10 @@ export async function passwordSignIn(
   password: string,
   rememberDevice = true
 ) {
+  if (typeof navigator !== "undefined" && navigator.onLine === false)
+    throw new Error(
+      "Connect to sign in with your password. A saved account can reopen offline attendance; enrolled Android fingerprint can unlock it."
+    );
   return signedIn(
     await api("/auth/login", "POST", {
       username,
@@ -92,7 +103,9 @@ async function unlock() {
     "@capgo/capacitor-native-biometric"
   );
   const stored = (await NativeBiometric.isDataSaved({ key })).isSaved;
-  let token: string, expectedAccount: string | undefined;
+  let token: string,
+    expectedAccount: string | undefined,
+    protectedExpiry: number | undefined;
   if (stored) {
     const data = JSON.parse(
       (
@@ -106,6 +119,7 @@ async function unlock() {
     );
     token = data.token;
     expectedAccount = data.accountId;
+    protectedExpiry = data.expiresAt;
   } else {
     if (!(await NativeBiometric.isCredentialsSaved({ server })).isSaved)
       throw new Error(
@@ -120,6 +134,22 @@ async function unlock() {
     ).password;
   }
   let response;
+  const offline = async () =>
+    expectedAccount && metadata(ownerKey) === expectedAccount
+      ? await unlockSavedAttendance(expectedAccount, protectedExpiry).catch(
+          () => null
+        )
+      : null;
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    const saved = await offline();
+    if (saved) {
+      metadata(signedOutKey, null);
+      return { offlineAttendance: saved };
+    }
+    throw new Error(
+      "Connect and sign in once to prepare this account for offline attendance. Your saved entries are kept."
+    );
+  }
   try {
     response = await api("/auth/device", "POST", {
       token,
@@ -127,6 +157,13 @@ async function unlock() {
     });
   } catch (error) {
     if ((error as any).status === 401) metadata(ownerKey, null);
+    if (connectionUnavailable(error)) {
+      const saved = await offline();
+      if (saved) {
+        metadata(signedOutKey, null);
+        return { offlineAttendance: saved };
+      }
+    }
     throw error;
   }
   const { deviceToken, ...session } = response;
@@ -142,6 +179,7 @@ async function unlock() {
       value: JSON.stringify({
         accountId: String(session.user.id),
         token: deviceToken,
+        expiresAt: Date.now() + 30 * 86400000,
       }),
       accessControl: AccessControl.BIOMETRY_CURRENT_SET,
       authValidityDuration: 0,
@@ -187,7 +225,11 @@ export async function enableQuickSignIn() {
   try {
     await NativeBiometric.setData({
       key,
-      value: JSON.stringify({ accountId: String(accountId), token }),
+      value: JSON.stringify({
+        accountId: String(accountId),
+        token,
+        expiresAt: Date.now() + 30 * 86400000,
+      }),
       accessControl: AccessControl.BIOMETRY_CURRENT_SET,
       authValidityDuration: 0,
     });

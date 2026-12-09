@@ -6,6 +6,7 @@ export type GymAccount = {
   role: GymRole;
   memberId: number | null;
   hasMemberProfile?: boolean;
+  fitnessAccountId?: number;
 };
 export const roleLabel = {
   admin: "Administrator",

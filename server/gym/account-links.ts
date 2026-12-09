@@ -35,11 +35,12 @@ export async function accountCapabilities<
   T extends { id: number; role: string },
 >(a: T) {
   const link = await accountLink(a.id);
+  const linked = link?.staff_account_id === a.id && !link.member_archived;
   return {
     ...a,
-    hasMemberProfile:
-      a.role === "member" ||
-      (link?.staff_account_id === a.id && !link.member_archived),
+    hasMemberProfile: a.role === "member" || linked,
+    fitnessAccountId:
+      a.role === "member" ? a.id : linked ? link.member_account_id : undefined,
   };
 }
 export async function ownMemberAccount(pool: Pool, staffId: number) {

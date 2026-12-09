@@ -21,6 +21,11 @@ export const safeAccount = (account: any) => ({
   displayName: account.name,
   role: account.role,
   hasMemberProfile: account.role === "member" || !!account.hasMemberProfile,
+  fitnessAccountId: account.fitnessAccountId
+    ? String(account.fitnessAccountId)
+    : account.role === "member"
+      ? String(account.id)
+      : undefined,
 });
 export async function availableAccount(
   db: Pool | PoolClient,

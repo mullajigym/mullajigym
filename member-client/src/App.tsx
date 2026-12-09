@@ -27,6 +27,7 @@ import {
   markSignedOut,
 } from "./quickAuth.ts";
 import NativeSignInSetup from "./NativeSignInSetup";
+import { connectionUnavailable } from "../../shared/connectivity";
 import {
   useMemberReminders,
   syncMemberNotifications,
@@ -56,6 +57,7 @@ import {
   lockOfflineAttendance,
   syncAttendance,
   type AttendanceCache,
+  attendanceAccountId,
 } from "./attendanceOffline.ts";
 const nav = [
   { id: "home", label: "Home", icon: House },
@@ -154,8 +156,22 @@ export default function App() {
   useEffect(() => {
     if ("serviceWorker" in navigator)
       void navigator.serviceWorker.register("/sw.js").catch(() => {});
-    void restoreSignIn()
+    const opening =
+      navigator.onLine === false
+        ? resumeAttendance().then(offlineAttendance => {
+            if (!offlineAttendance)
+              throw new Error(
+                "Connect once to prepare offline attendance, or use an enrolled fingerprint on this phone."
+              );
+            return { offlineAttendance };
+          })
+        : restoreSignIn();
+    void opening
       .then(data => {
+        if (data.offlineAttendance) {
+          setOfflineAttendance(data.offlineAttendance);
+          return;
+        }
         if (!data.user.hasMemberProfile && data.user.role !== "member")
           lockOfflineAttendance();
         setCsrf(data.csrf);
@@ -163,7 +179,7 @@ export default function App() {
         if (data.quickSignInWarning) setToast(data.quickSignInWarning);
       })
       .catch(async error => {
-        if (!error.status)
+        if (connectionUnavailable(error))
           setOfflineAttendance(await resumeAttendance().catch(() => null));
       })
       .finally(() => setChecked(true));
@@ -178,14 +194,23 @@ export default function App() {
   useEffect(() => {
     if (!user && !offlineAttendance) return;
     const upload = (restoreNative = false) => {
+      if (navigator.onLine === false) return;
       void (
         restoreNative && Capacitor.isNativePlatform()
           ? restoreSignIn()
           : api("/auth/me")
       )
         .then(async auth => {
+          if (auth.offlineAttendance) {
+            setOfflineAttendance(auth.offlineAttendance);
+            return;
+          }
           setCsrf(auth.csrf);
-          if (offlineAttendance && auth.user.id !== offlineAttendance.user.id)
+          if (
+            offlineAttendance &&
+            attendanceAccountId(auth.user) !==
+              attendanceAccountId(offlineAttendance.user)
+          )
             throw new Error(
               "Sign in with the account that recorded your offline attendance."
             );
@@ -198,7 +223,7 @@ export default function App() {
         })
         .catch(() => {});
     };
-    const uploadOnline = () => upload();
+    const uploadOnline = () => upload(true);
     addEventListener("online", uploadOnline);
     const retry = setInterval(() => upload(), 30000);
     const listener = Capacitor.isNativePlatform()
@@ -387,6 +412,10 @@ export default function App() {
     return (
       <Auth
         onSignedIn={(data, fromPassword) => {
+          if (data.offlineAttendance) {
+            setOfflineAttendance(data.offlineAttendance);
+            return;
+          }
           lockOfflineAttendance();
           setCsrf(data.csrf);
           setUser(data.user);
@@ -723,6 +752,12 @@ function Auth({
           <div className="auth-divider">
             <span>or</span>
           </div>
+          {navigator.onLine === false && (
+            <p className="note">
+              First sign-in needs internet. In the Android app, an enrolled
+              fingerprint can unlock saved attendance.
+            </p>
+          )}
           <button
             className="button secondary full"
             disabled={busy}

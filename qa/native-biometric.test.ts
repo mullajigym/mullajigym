@@ -15,6 +15,7 @@ const bridge = vi.hoisted(() => {
     isAvailable: vi.fn(),
     verifyIdentity: vi.fn(),
     deleteCredentials: vi.fn(),
+    unlockSavedAttendance: vi.fn(),
   };
 });
 vi.mock("@capacitor/core", () => ({
@@ -23,6 +24,10 @@ vi.mock("@capacitor/core", () => ({
 vi.mock("../member-client/src/api", () => ({
   api: bridge.api,
   setCsrf: bridge.setCsrf,
+}));
+vi.mock("../member-client/src/attendanceOffline", () => ({
+  unlockSavedAttendance: bridge.unlockSavedAttendance,
+  denyOfflineAttendance: vi.fn(),
 }));
 vi.mock("@capgo/capacitor-native-biometric", () => ({
   NativeBiometric: bridge,
@@ -42,6 +47,8 @@ beforeEach(() => {
   for (const value of Object.values(bridge))
     if (typeof value === "function") value.mockReset();
   bridge.native = true;
+  vi.stubGlobal("navigator", { onLine: true });
+  bridge.unlockSavedAttendance.mockResolvedValue(null);
   const values = new Map<string, string>();
   vi.stubGlobal("localStorage", {
     getItem: (k: string) => values.get(k) ?? null,
@@ -69,15 +76,65 @@ it("enrollment verifies the device and protects a token with per-use Keystore ac
     expect.objectContaining({
       accessControl: 1,
       authValidityDuration: 0,
-      value: JSON.stringify({ accountId: "42", token: "fictional-issued" }),
     })
   );
   expect(bridge.setCredentials).not.toHaveBeenCalled();
+  expect(JSON.parse(bridge.setData.mock.calls[0][0].value)).toMatchObject({
+    accountId: "42",
+    token: "fictional-issued",
+  });
+  expect(
+    JSON.parse(bridge.setData.mock.calls[0][0].value).expiresAt
+  ).toBeGreaterThan(Date.now() + 29 * 86400000);
   expect(await localQuickSignInAvailable()).toBe(true);
 });
 it("cancelling enrollment issues no server credential", async () => {
   bridge.verifyIdentity.mockRejectedValue(new Error("Cancelled"));
   await expect(enableQuickSignIn()).rejects.toThrow("Cancelled");
+  expect(bridge.api).not.toHaveBeenCalled();
+});
+it("offline fingerprint opens only matching saved attendance without a server session or token rotation", async () => {
+  await enroll();
+  const expiresAt = Date.now() + 86400000,
+    cache = { user, verifiedAt: Date.now(), queue: [] };
+  bridge.getSecureData.mockResolvedValue({
+    value: JSON.stringify({
+      accountId: "42",
+      token: "fictional-issued",
+      expiresAt,
+    }),
+  });
+  bridge.unlockSavedAttendance.mockResolvedValue(cache);
+  bridge.api.mockReset();
+  bridge.setData.mockClear();
+  bridge.setCsrf.mockClear();
+  vi.stubGlobal("navigator", { onLine: false });
+  expect(await quickSignIn()).toEqual({ offlineAttendance: cache });
+  expect(bridge.unlockSavedAttendance).toHaveBeenCalledWith("42", expiresAt);
+  expect(bridge.api).not.toHaveBeenCalled();
+  expect(bridge.setData).not.toHaveBeenCalled();
+  expect(bridge.setCsrf).not.toHaveBeenCalled();
+});
+it("a known revoked device cannot regain offline access and password checks never run offline", async () => {
+  await enroll();
+  bridge.getSecureData.mockResolvedValue({
+    value: JSON.stringify({
+      accountId: "42",
+      token: "fictional-issued",
+      expiresAt: Date.now() + 86400000,
+    }),
+  });
+  bridge.api.mockRejectedValue(
+    Object.assign(new Error("Revoked"), { status: 401 })
+  );
+  await expect(quickSignIn()).rejects.toThrow("Revoked");
+  vi.stubGlobal("navigator", { onLine: false });
+  bridge.api.mockClear();
+  await expect(quickSignIn()).rejects.toThrow(/connect.*once/i);
+  expect(bridge.unlockSavedAttendance).not.toHaveBeenCalled();
+  await expect(passwordSignIn("member", "fictional")).rejects.toThrow(
+    /connect.*password/i
+  );
   expect(bridge.api).not.toHaveBeenCalled();
 });
 it("a failed enrollment save revokes the newly issued token", async () => {
@@ -109,7 +166,6 @@ it("rotation saves without a second prompt and acknowledges only after persisten
   });
   expect(bridge.setData).toHaveBeenCalledWith(
     expect.objectContaining({
-      value: JSON.stringify({ accountId: "42", token: "fictional-new" }),
       accessControl: 1,
       authValidityDuration: 0,
     })

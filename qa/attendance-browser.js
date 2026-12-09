@@ -1,6 +1,7 @@
 async page => {
   const base = "http://localhost:4120",
     results = [];
+  await page.setViewportSize({width:390,height:844});
   await page.context().setOffline(false);
   await page.goto(base + "/#/attendance");
   await page.reload();
@@ -14,12 +15,13 @@ async page => {
       .fill("Fictional-Mullaji!2026");
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
   }
+  await page.locator('.mobile-top').waitFor();
   await page.evaluate(async () => {
     const registration = await navigator.serviceWorker.ready;
     await registration.update();
   });
   await page.waitForFunction(
-    async () => !!(await caches.open("mullaji-public-shell-v1")).match("/")
+    async () => !!(await caches.open("mullaji-public-shell-v2")).match("/")
   );
   const before = await (
     await page.request.get(base + "/api/member-app/state")

@@ -15,6 +15,7 @@ export type AttendanceCache = {
   verifiedAt: number;
   queue: QueuedAttendance[];
   reviewArchive?: QueuedAttendance[];
+  offlineUntil?: number;
 };
 type Stored = {
   owner: string;
@@ -23,9 +24,40 @@ type Stored = {
   encrypted: ArrayBuffer;
 };
 const pointer = "mullaji-attendance-active-v1";
+const lastOwner = "mullaji-attendance-last-owner-v1";
+const deniedAccess = (account: string) =>
+  "mullaji-attendance-denied-" + account;
+const recentAccess = 12 * 3600000;
+const rememberedAccess = 30 * 86400000;
+export const attendanceAccessUntil = (value: AttendanceCache) =>
+  Math.max(
+    value.verifiedAt + recentAccess,
+    Math.min(value.offlineUntil || 0, value.verifiedAt + rememberedAccess)
+  );
 let database: Promise<IDBDatabase> | undefined;
 let tail: Promise<unknown> = Promise.resolve();
 const changed = () => dispatchEvent(new Event("mullaji-attendance-changed"));
+// Fitness storage keeps its original owner even when that person uses a staff login.
+export const attendanceAccountId = (user: Data) =>
+  String(user.fitnessAccountId || user.id || "");
+export function mergeAttendanceQueues(
+  existing: QueuedAttendance[],
+  incoming: QueuedAttendance[]
+) {
+  const result = existing.map(q => ({ ...q }));
+  for (const entry of incoming) {
+    const previous = result.find(q => q.event.id === entry.event.id);
+    if (!previous) result.push(entry);
+    else if (JSON.stringify(previous.event) !== JSON.stringify(entry.event))
+      result.push({
+        ...entry,
+        error:
+          "Saved entries share an ID with different details. Review them with the front desk.",
+      });
+    else if (entry.error) previous.error ||= entry.error;
+  }
+  return result;
+}
 
 function db() {
   return (database ??= new Promise((resolve, reject) => {
@@ -65,7 +97,10 @@ async function decrypt(stored: Stored): Promise<AttendanceCache> {
     stored.encrypted
   );
   const value = JSON.parse(new TextDecoder().decode(plain));
-  if (String(value.user.id) !== stored.owner)
+  if (
+    attendanceAccountId(value.user) !== stored.owner &&
+    String(value.user.id) !== stored.owner
+  )
     throw new Error("Saved attendance belongs to a different account.");
   return value;
 }
@@ -102,8 +137,20 @@ function exclusive<T>(run: () => Promise<T>): Promise<T> {
   return next;
 }
 export function lockOfflineAttendance() {
-  localStorage.removeItem(pointer);
+  try {
+    localStorage.removeItem(pointer);
+  } catch {
+    /* Online sign-in does not depend on local storage. */
+  }
   changed();
+}
+export function denyOfflineAttendance(accountId: string) {
+  try {
+    localStorage.setItem(deniedAccess(accountId), "true");
+  } catch {
+    /* No offline grant is created. */
+  }
+  lockOfflineAttendance();
 }
 export async function loadAttendance(): Promise<AttendanceCache | null> {
   const owner = localStorage.getItem(pointer);
@@ -114,7 +161,30 @@ export async function loadAttendance(): Promise<AttendanceCache | null> {
 export async function resumeAttendance() {
   const value = await loadAttendance();
   // Offline access only resumes a recently verified, still signed-in device session.
-  return value && value.verifiedAt > Date.now() - 12 * 3600000 ? value : null;
+  return value && attendanceAccessUntil(value) > Date.now() ? value : null;
+}
+export async function unlockSavedAttendance(
+  accountId: string,
+  protectedExpiry?: number
+): Promise<AttendanceCache | null> {
+  return exclusive(async () => {
+    if (localStorage.getItem(deniedAccess(accountId)) === "true") return null;
+    const owner =
+      localStorage.getItem(lastOwner) || localStorage.getItem(pointer);
+    const stored = owner ? await read(owner) : undefined;
+    if (!owner || !stored) return null;
+    const value = await decrypt(stored);
+    if (String(value.user.id) !== accountId) return null;
+    const until = Number.isFinite(protectedExpiry)
+      ? Math.min(protectedExpiry!, value.verifiedAt + rememberedAccess)
+      : value.verifiedAt + recentAccess;
+    if (until <= Date.now()) return null;
+    value.offlineUntil = until;
+    await write(owner, stored.key, value);
+    localStorage.setItem(pointer, owner);
+    changed();
+    return value;
+  });
 }
 export function rememberAttendance(
   user: Data,
@@ -124,9 +194,12 @@ export function rememberAttendance(
   if (!user.id || (user.role !== "member" && !user.hasMemberProfile))
     return Promise.resolve();
   return exclusive(async () => {
-    const owner = String(user.id),
+    const owner = attendanceAccountId(user),
       stored = await read(owner);
     const old = stored ? await decrypt(stored) : null;
+    const former =
+      owner !== String(user.id) ? await read(String(user.id)) : undefined;
+    const migrated = former ? await decrypt(former) : null;
     const key =
       stored?.key ||
       (await crypto.subtle.generateKey(
@@ -139,10 +212,29 @@ export function rememberAttendance(
       visits,
       active,
       verifiedAt: Date.now(),
-      queue: old?.queue || [],
-      reviewArchive: old?.reviewArchive || [],
+      queue: mergeAttendanceQueues(old?.queue || [], migrated?.queue || []),
+      reviewArchive: [
+        ...new Map(
+          [
+            ...(old?.reviewArchive || []),
+            ...(migrated?.reviewArchive || []),
+          ].map(q => [JSON.stringify(q), q])
+        ).values(),
+      ],
     });
+    if (
+      former &&
+      migrated &&
+      (migrated.queue.length || migrated.reviewArchive?.length)
+    )
+      await write(String(user.id), former.key, {
+        ...migrated,
+        queue: [],
+        reviewArchive: [],
+      });
     localStorage.setItem(pointer, owner);
+    localStorage.setItem(lastOwner, owner);
+    localStorage.removeItem(deniedAccess(String(user.id)));
     changed();
   });
 }
@@ -181,7 +273,7 @@ export function recordAttendance(
       throw new Error(
         "Your membership is inactive. Ask the front desk for help."
       );
-    if (value.verifiedAt < Date.now() - 12 * 3600000)
+    if (attendanceAccessUntil(value) <= Date.now())
       throw new Error(
         "Sign in online again before recording attendance. Previously saved entries are safe."
       );
@@ -225,7 +317,7 @@ type Transport = (
 export async function retainAttendanceForReview(send: Transport) {
   const owner = localStorage.getItem(pointer),
     auth = await send("/auth/me");
-  if (!owner || String(auth.user.id) !== owner)
+  if (!owner || attendanceAccountId(auth.user) !== owner)
     throw new Error("Sign in with the account that recorded these entries.");
   const state = await send("/state");
   await exclusive(async () => {
@@ -265,7 +357,7 @@ export function syncAttendance(
     const value = await decrypt(stored);
     if (!value.queue.length) return;
     const auth = await send("/auth/me");
-    if (String(auth.user.id) !== owner)
+    if (attendanceAccountId(auth.user) !== owner)
       throw new Error(
         "Sign in with the account that recorded this attendance before uploading."
       );

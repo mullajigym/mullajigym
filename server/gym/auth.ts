@@ -81,11 +81,16 @@ export async function readSession(req: Request): Promise<GymAccount | null> {
   if (!found) return null;
   const link = await accountLink(found.id);
   if (link?.member_account_id === found.id) return null;
+  const linked = link?.staff_account_id === found.id && !link.member_archived;
   return {
     ...found,
-    hasMemberProfile:
-      found.role === "member" ||
-      (link?.staff_account_id === found.id && !link.member_archived),
+    hasMemberProfile: found.role === "member" || linked,
+    fitnessAccountId:
+      found.role === "member"
+        ? found.id
+        : linked
+          ? link.member_account_id
+          : undefined,
   };
 }
 export const cookieOptions = (req: Request) => ({
